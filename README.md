@@ -1,0 +1,46 @@
+# RIFT Trade Simulation
+
+<img src="assets/logo.png" width="96" alt="RIFT">
+
+Game simulasi trading memecoin bergaya aplikasi mobile. Semua saldo, token, harga, dan trader **virtual**.
+Tidak ada dana asli, tidak ada koneksi blockchain.
+
+## Fitur
+- **Trenches**: feed token New / Almost bonded / Migrated, beli cepat 1-tap, preset P1-P3
+- **Discover**: Watchlist, Hot Searches, Trending, filter umur / market cap / urutan, pencarian
+- **Token detail**: chart candle (1s-1m), indikator MA / EMA / BOLL / RSI, audit token, transaksi terbaru, price alert
+- **Trade**: market buy/sell dengan slippage, fee, tip; limit order (buy dip, take profit, stop loss)
+- **Traders**: leaderboard Top Callers dan Top PnL (kamu ikut diranking), CopyTrade otomatis
+- **Track**: Callouts, Friends Feed, Wallet Tracker
+- **Portfolio**: total aset, posisi, riwayat trade, order, alert, kartu PnL untuk dibagikan
+- **Cooking**: luncurkan token sendiri dan dapat creator rewards
+- **Rewards**: credits, daily tasks, lucky spin
+- Risiko nyata di dalam game: token berisiko tinggi (dev holding besar, top 10 besar) lebih sering **rug**
+
+## Menjalankan
+Tanpa build dan tanpa dependensi. Cukup sajikan folder ini sebagai situs statis:
+
+```bash
+python3 -m http.server 8080
+# buka http://localhost:8080
+```
+
+Bisa langsung di-host di GitHub Pages atau Vercel (folder root).
+Progres tersimpan di `localStorage` browser. Reset lewat Settings > Reset account.
+
+## Struktur
+```
+index.html          shell aplikasi
+css/styles.css      tema ungu RIFT
+js/engine.js        simulasi pasar, trading, state pemain
+js/chart.js         chart candle (canvas)
+js/screens/*.js     satu file per layar
+replica/            recon, fitur, arsitektur, schema.sql
+```
+
+## Backend opsional
+`replica/schema.sql` berisi skema Supabase (profil, token, posisi, trade, order, alert, leaderboard global dengan RLS).
+Mode default tidak memerlukannya. Isi `js/config.js` hanya jika ingin menyambungkannya.
+
+## Catatan
+Proyek ini simulasi untuk hiburan dan belajar. Bukan saran keuangan.

@@ -1,0 +1,23 @@
+id,area,feature,screen,priority,status
+F01,core,Saldo virtual SOL + reset akun,S5,must,done
+F02,core,Simulasi harga token (bonding curve + volatilitas),S6,must,done
+F03,trade,Beli/jual market dengan slippage dan fee,S7,must,done
+F04,trade,Preset P1-P3 (slippage/fee/tip),S7,must,done
+F05,trade,Limit order (buy/sell),S5,should,done
+F06,discover,Watchlist,S1,must,done
+F07,discover,Hot searches + Trending + filter,S1,must,done
+F08,trenches,Feed New/Almost bonded/Migrated,S2,must,done
+F09,trenches,Beli cepat 1-tap,S2,must,done
+F10,token,Chart candle + timeframe,S6,must,done
+F11,token,Indikator MA/EMA/BOLL/VOL,S6,should,done
+F12,token,Holders + activity + audit,S6,should,done
+F13,token,Price alert,S8,should,done
+F14,portfolio,Positions/Trades/Order/Callouts,S5,must,done
+F15,portfolio,Kartu PnL untuk dibagikan,S9,should,done
+F16,traders,Leaderboard bot trader,S4,must,done
+F17,track,Callouts + wallet tracker,S3,should,done
+F18,copytrade,Copy trader bot (aturan beli tetap),S14,could,done
+F19,cooking,Launch token sendiri (sim),S10,could,done
+F20,rewards,Credits + daily tasks,S12,could,done
+F21,settings,Pengaturan + bahasa + reset,S11,should,done
+F22,backend,Supabase sinkron leaderboard global,-,could,schema only
