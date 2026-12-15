@@ -19,6 +19,7 @@ let cur = null, curName = '';
 
 function buildNav(active) {
   nav.style.display = ['token', 'cooking', 'settings', 'rewards'].includes(active) ? 'none' : 'flex';
+  document.getElementById('view').classList.toggle('nonav', ['token', 'cooking', 'settings', 'rewards'].includes(active));
   nav.innerHTML = TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('');
 }
 function route() {

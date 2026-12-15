@@ -1,29 +1,94 @@
-// Komponen UI bersama: ikon, avatar, sheet, toast, baris token.
-import { S, tokens, tokenChange, toggleWatch } from './engine.js';
-import { fmtUsd, fmtPct, fmtAge, cls, esc, fmtNum } from './util.js';
+// Komponen UI bersama: ikon, avatar pixel, sheet, toast, kartu token.
+import { S, tokenChange } from './engine.js';
+import { fmtUsd, fmtPct, fmtAge, fmtNum, cls, esc, mulberry32, hashStr } from './util.js';
+export { hashStr };
 
+const st = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const fl = (d) => `<svg viewBox="0 0 24 24" fill="currentColor">${d}</svg>`;
 export const I = {
-  discover: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.6L20 9.5l-4.2 3.9L17 19l-5-3-5 3 1.2-5.6L4 9.5l5.6-.9z"/></svg>',
-  trenches: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 3 4 6 4 9l2 3-3 1-1 3h-4l-1-3-3-1 2-3c0-3 1-6 4-9z"/><circle cx="12" cy="10" r="1.4"/></svg>',
-  track: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
-  traders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H4v2a3 3 0 003 3M16 6h4v2a3 3 0 01-3 3M12 13v4M8 20h8"/></svg>',
-  portfolio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
-  back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
-  search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
-  bell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/></svg>',
-  gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.4 2.7a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.4-2.7a7 7 0 002-1.2l2.4 1 2-3.4-2-1.5c.1-.4.2-.8.2-1.2z"/></svg>',
-  bolt: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>',
-  share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg>',
-  filter: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg>',
+  discover: st('<path d="M4 20l4.5-12L20 4l-4.5 12z"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+  trenches: st('<path d="M12 3c-4 0-7 3-7 7v4l-1.5 3.5L6 17l1 3h10l1-3 2.5.5L19 14v-4c0-4-3-7-7-7z"/><path d="M9 11h6v3H9z"/>'),
+  track: st('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+  traders: st('<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H4v2a3 3 0 003 3M16 6h4v2a3 3 0 01-3 3M12 13v4M8 20h8"/>'),
+  portfolio: fl('<circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.8-4.2 4.2-6.5 8.5-6.5s7.700 2.300 8.500 6.500z"/>'),
+  search: st('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+  back: st('<path d="M15 5l-7 7 7 7"/>', 'stroke-width="2.2"'),
+  star: st('<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.8z"/>'),
+  bell: st('<path d="M6 17v-6a6 6 0 0112 0v6l1.500 2h-15z"/><path d="M10 21.500h4"/>'),
+  bellOff: st('<path d="M6 17v-6a6 6 0 019-5.200M18 11v6l1.500 2h-15M10 21.500h4M3 3l18 18"/>'),
+  share: st('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>'),
+  filter: st('<path d="M3 5h18l-7 8.500V20l-4-2v-4.500z"/>'),
+  pause: fl('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'),
+  list: st('<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="5" width="7" height="2" rx="1"/><rect x="13" y="9" width="5" height="2" rx="1"/><rect x="4" y="14" width="7" height="6" rx="1.500"/><rect x="13" y="15" width="7" height="2" rx="1"/>'),
+  bolt: fl('<path d="M13.500 2L4.500 13.500H11L10 22l9-11.500h-6.500z"/>'),
+  gear: st('<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'),
+  hex: st('<path d="M12 3l7.500 4.300v8.400L12 20l-7.500-4.300V7.300z"/><circle cx="12" cy="11.500" r="2.200"/>'),
+  chevR: st('<path d="M9 5l7 7-7 7"/>'),
+  chevD: st('<path d="M5 9l7 7 7-7"/>', 'stroke-width="2.4"'),
+  swap: st('<path d="M5 8h13l-3-3M19 16H6l3 3"/>'),
+  copy: st('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/>'),
+  eye: st('<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  plus: st('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2"'),
+  more: fl('<circle cx="6" cy="12" r="1.800"/><circle cx="12" cy="12" r="1.800"/><circle cx="18" cy="12" r="1.800"/>'),
+  clock: st('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  gift: st('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-2-4-6-4-6-1.500S10 8 12 8zM12 8c2-4 6-4 6-1.500S14 8 12 8z"/>'),
+  wallet: st('<path d="M4 7a2 2 0 012-2h11v3"/><rect x="3" y="7" width="18" height="13" rx="2.500"/><circle cx="16.500" cy="13.500" r="1.200" fill="currentColor"/>'),
+  shield: st('<path d="M12 3l8 3v6c0 4.500-3.500 8-8 9-4.500-1-8-4.500-8-9V6z"/><path d="M12 8v6M10 11h4"/>'),
+  sliders: st('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  ban: st('<circle cx="12" cy="12" r="9"/><path d="M5.600 5.600l12.800 12.800"/>'),
+  help: st('<path d="M5 9h2l2 2-2 2H5zM4 18a4 4 0 014-4"/><circle cx="16" cy="9" r="5"/>'),
+  info: st('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.1"/>'),
+  x: fl('<path d="M17.800 3h3l-6.600 7.600L22 21h-6.100l-4.800-6.200L5.600 21h-3l7.100-8.100L2 3h6.200l4.300 5.700zm-1.100 16.200h1.700L7.400 4.700H5.600z"/>'),
+  globe: st('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+  heart: st('<path d="M12 20s-7.500-4.600-7.500-10A4.500 4.500 0 0112 7.500 4.500 4.500 0 0119.500 10c0 5.400-7.500 10-7.500 10z"/>'),
+  repeat: st('<path d="M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4"/>'),
+  users: st('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.7-3.500 3.200-5.500 6.500-5.500s5.800 2 6.500 5.500M17 5a3 3 0 010 6M18 14.500c2 .6 3.200 2.500 3.500 5.500"/>'),
+  trophy: st('<path d="M8 4h8v5a4 4 0 01-8 0zM12 13v4M8 20h8"/>'),
+  hour: st('<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>'),
+  pen: st('<path d="M4 20l1-4L16 5l3 3L8 19z"/>'),
+  cal: st('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>'),
+  check: st('<path d="M5 12.500l4.500 4.500L19 7.500"/>', 'stroke-width="2.4"'),
+  link: st('<path d="M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1"/>'),
+  tg: fl('<path d="M21 4L3 11l5 2 2 6 3-4 5 4zM8 13l9-6"/>'),
+  fire: fl('<path d="M12 2s5 4 5 9a5 5 0 01-10 0c0-2 1-3 1.500-4C9 8 10 9 10.500 9 10 6 12 2 12 2z"/>'),
+  sol: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M6 16h13l-2 2.500H4zM6 5.500h13l-2 2.500H4zM6 10.700h13l-2 2.500H4z"/></svg>',
+  cube: st('<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M12 12l8-4.500M12 12L4 7.500M12 12v9"/>'),
+  grid: st('<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>'),
+  trend: st('<path d="M3 17l6-6 4 4 8-9"/>'),
+  scan: st('<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/>'),
+  lock: st('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
 };
 export const LOGO = 'assets/logo.png';
 
-export function avatar(t, size = '') {
-  const h = t.hue ?? 270;
-  return `<div class="av ${size}" style="background:linear-gradient(135deg,hsl(${h} 70% 55%),hsl(${(h + 50) % 360} 70% 30%))">${esc((t.sym || '?').slice(0, 2))}</div>`;
+// ---- avatar pixel-art deterministik ----
+const avCache = new Map();
+export function pixelSrc(seed, hue = 270) {
+  const key = seed + ':' + hue;
+  if (avCache.has(key)) return avCache.get(key);
+  const r = mulberry32(seed | 0);
+  const c = document.createElement('canvas'); c.width = c.height = 10;
+  const g = c.getContext('2d');
+  const bg = `hsl(${hue} 45% 14%)`, a = `hsl(${hue} 80% 60%)`, b = `hsl(${(hue + 45) % 360} 85% 68%)`, d = `hsl(${(hue + 180) % 360} 70% 80%)`;
+  g.fillStyle = bg; g.fillRect(0, 0, 10, 10);
+  for (let y = 1; y < 9; y++) for (let x = 1; x < 5; x++) {
+    const v = r();
+    if (v > 0.45) { g.fillStyle = v > 0.9 ? d : v > 0.7 ? b : a; g.fillRect(x, y, 1, 1); g.fillRect(9 - x, y, 1, 1); }
+  }
+  g.fillStyle = '#000'; g.fillRect(3, 3, 1, 2); g.fillRect(6, 3, 1, 2);
+  g.fillStyle = '#fff'; g.fillRect(3, 3, 1, 1); g.fillRect(6, 3, 1, 1);
+  const u = c.toDataURL(); avCache.set(key, u); return u;
 }
+export function avatar(t, size = '', extra = '') {
+  const src = pixelSrc(t.seed ?? hashStr(t.sym || t.handle || 'x'), t.hue ?? 270);
+  const k = t.rugged ? 'rug' : t.status === 'migrated' ? 'mig' : '';
+  return `<div class="av ${size} ${k} ${extra}"><img src="${src}" alt="">${size.includes('xs') || size.includes('round') ? '' : '<span class="cb"><i></i></span>'}</div>`;
+}
+export function userAvatar(u, size = 'round s') {
+  return `<div class="av ${size}" style="box-shadow:none;border-color:#2a2a2a"><img src="${pixelSrc(hashStr(u.handle || u.sym || 'u'), u.hue ?? 280)}" alt=""></div>`;
+}
+
 export function emptyState(msg = 'No Data') {
-  return `<div class="empty"><img src="${LOGO}" alt=""><div style="margin-top:10px">${esc(msg)}</div></div>`;
+  return `<div class="empty"><img src="${LOGO}" alt=""><div>${esc(msg)}</div></div>`;
 }
 
 // ---- sheet ----
@@ -32,46 +97,57 @@ export function openSheet(html, onMount) {
   const el = sheets();
   el.innerHTML = '<div class="scrim" data-close></div><div class="sheet"><div class="grab"></div>' + html + '</div>';
   el.classList.remove('open'); void el.offsetWidth; el.classList.add('open');
-  el.onclick = (e) => { if (e.target.hasAttribute('data-close') || e.target.closest('[data-close]')) closeSheet(); };
-  if (onMount) onMount(el.querySelector('.sheet'));
-  return el.querySelector('.sheet');
+  el.onclick = (e) => { if (e.target.closest('[data-close]')) closeSheet(); };
+  const sh = el.querySelector('.sheet');
+  if (onMount) onMount(sh);
+  return sh;
 }
 export function closeSheet() {
   const el = sheets(); el.classList.remove('open');
-  setTimeout(() => { if (!el.classList.contains('open')) el.innerHTML = ''; }, 250);
+  setTimeout(() => { if (!el.classList.contains('open')) el.innerHTML = ''; }, 260);
 }
-export function selectSheet(title, options, current, onPick) {
-  const sh = openSheet(`<h3>${esc(title)}</h3>` + options.map((o, i) => `<div class="opt ${o === current ? 'on' : ''}" data-i="${i}"><span>${esc(o)}</span><i class="radio"></i></div>`).join(''));
+export function selectSheet(title, options, current, onPick, sub) {
+  const sh = openSheet(`<div class="sh-t">${esc(title)}</div>` + options.map((o, i) => `<div class="opt ${o === current ? 'on' : ''}" data-i="${i}"><span>${esc(o)}${sub && sub[i] ? `<small>${esc(sub[i])}</small>` : ''}</span><i class="radio"></i></div>`).join(''));
   sh.addEventListener('click', (e) => { const d = e.target.closest('[data-i]'); if (d) { closeSheet(); onPick(options[+d.dataset.i]); } });
 }
-
 export function showToast(msg, kind) {
   let box = document.querySelector('.toasts');
   if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; box.appendChild(t);
   setTimeout(() => t.remove(), 2600);
 }
+export const chainBadge = () => `<span class="cdot">${I.sol.replace('<svg', '<svg width="12" height="12"')}</span>`;
 
-// ---- baris token ----
-export function tokenRow(t, opts = {}) {
-  const chg = tokenChange(t, 60);
-  const age = fmtAge(Date.now() - t.born);
-  const wl = S.watch.includes(t.id);
-  const tag = t.rugged ? '<span class="tag rug">RUG</span>' : t.status === 'migrated' ? '<span class="tag mig">DEX</span>' : t.status === 'almost' ? '<span class="tag">Almost</span>' : '';
-  const bond = Math.min(100, (t.mc / 69000) * 100);
-  return `<div class="row" data-open="${t.id}">
+// ---- kartu token gaya Trenches ----
+export function tokenCard(t) {
+  const age = Date.now() - t.born;
+  const ageC = age < 60e3 ? '' : age < 3600e3 ? 'o' : 'g';
+  const buys = t.buys, tot = Math.max(1, t.buys + t.sells);
+  const fees = (t.vol * 0.01 / 150).toFixed(t.vol > 1e4 ? 2 : 3);
+  const sn = t.snipers, bp = Math.round(t.bundlers), ins = Math.round(t.risk * 12);
+  const fresh = Math.round(8 + t.risk * 30);
+  const social = (t.social.x ? I.x : '') + (t.social.web ? I.globe : '') + (t.social.tg ? I.tg : '') + I.search;
+  const tag = t.rugged ? '<span class="tag rug">RUG</span>' : '';
+  return `<div class="tk" data-open="${t.id}">
     ${avatar(t)}
-    <div class="grow">
-      <div class="nm">${esc(t.sym)} <small>${esc(t.name)}</small> ${tag}</div>
-      <div class="sub"><span>${age}</span><span>👥 ${fmtNum(t.holders)}</span><span>TX ${fmtNum(t.txs)}</span><span class="${cls(chg)}">${fmtPct(chg)}</span></div>
-      ${opts.bond ? `<div class="bar" style="margin-top:6px"><i style="width:${bond}%"></i></div>` : ''}
-    </div>
-    <div class="right">
-      <div class="sub" style="justify-content:flex-end;margin:0">MC <span class="mcv" style="color:var(--txt)">${fmtUsd(t.mc)}</span></div>
-      <div class="sub" style="justify-content:flex-end;margin:0">V ${fmtUsd(t.vol)}</div>
-      ${opts.quick ? `<button class="qb" data-quick="${t.id}">${I.bolt} ${S.quick}</button>` : ''}
-      ${opts.star ? `<div class="star ${wl ? 'on' : ''}" data-star="${t.id}">${wl ? '★' : '☆'}</div>` : ''}
-    </div>
-  </div>`;
+    <div class="tkb">
+      <div class="l1"><div class="nm">${esc(t.sym)}<small>${esc(t.name)}</small> ${tag}</div><div class="kv1">MC<b>${fmtUsd(t.mc)}</b></div></div>
+      <div class="l2"><div><span class="age ${ageC}">${fmtAge(age)}</span><span class="ics">${social}</span></div><div class="kv1">V<b style="font-size:14px">${fmtUsd(t.vol)}</b></div></div>
+      <div class="l3"><div class="g"><span>${I.users}${fmtNum(t.holders)}</span><span>${I.trophy}0</span><span>${I.hour}${sn}/${fmtNum(Math.max(10, Math.round(t.holders * 2.4)))}</span></div>
+        <div class="g"><span>F≡${fees}</span><span class="txb" style="--bp:${(buys / tot) * 100}%">TX ${fmtNum(t.txs)}</span></div></div>
+      <div class="l4"><div class="sts">
+        <i class="up">${I.users.replace('<svg', '<svg style="width:12px;height:12px"')}${fresh}%</i>
+        <i style="color:#5aa9ff">${I.cube}DS</i>
+        <i class="${bp > 6 ? 'dn' : 'up'}">${I.bolt.replace('<svg', '<svg style="width:12px;height:12px"')}${Math.min(bp, 40)}%</i>
+        <i class="${ins > 6 ? 'dn' : 'up'}">${I.grid.replace('<svg', '<svg style="width:12px;height:12px"')}${ins}%</i>
+        <span class="sep">|</span><span class="tax">Tax ${t.tax ? t.tax + '%' : '1.25%'} ›</span></div>
+        <button class="qb" data-quick="${t.id}">${I.bolt}${S.quick}</button></div>
+    </div></div>`;
 }
-export { toggleWatch, tokens };
+export function discoverRow(t, i) {
+  const chg = tokenChange(t, 3600 > t.candles.length ? t.candles.length : 3600);
+  const age = fmtAge(Date.now() - t.born);
+  return `<div class="dr" data-open="${t.id}"><div class="c1">${avatar(t)}<div style="min-width:0"><div class="nmx">${esc(t.sym)}<span class="agep ${age.endsWith('d') ? '' : 'og'}">${age}</span></div><span class="hype">${I.fire.replace('<svg', '<svg width="12" height="12" style="display:inline;vertical-align:-1px"')} ${Math.max(1, Math.round(t.txs / 4 + t.holders / 3))}</span></div></div>
+    <div class="c2"><b>${fmtUsd(t.vol)}</b><small>${fmtNum(t.txs)}</small></div>
+    <div class="c3"><b>${fmtUsd(t.mc)}</b><small class="${cls(chg)}">${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%</small></div></div>`;
+}

@@ -2,7 +2,7 @@
 
 <img src="assets/logo.png" width="96" alt="RIFT">
 
-Game simulasi trading memecoin bergaya aplikasi mobile. Semua saldo, token, harga, dan trader **virtual**.
+Game simulasi trading memecoin dengan tampilan mobile-first: kartu token Trenches, Discover, halaman token dengan chart dan indikator, Portfolio, Traders, Track, dan Settings. Semua saldo, token, harga, dan trader **virtual**.
 Tidak ada dana asli, tidak ada koneksi blockchain.
 
 ## Fitur

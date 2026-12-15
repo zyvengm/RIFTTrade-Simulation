@@ -36,8 +36,9 @@ function defaultState() {
     quick: 0.05,
     credits: 0, creatorRewards: 0,
     tasks: { day: new Date().toDateString(), vol: 0, trades: 0, claimed: {}, spun: false },
-    copy: {}, hidden: [], search: [],
-    launched: 0, createdAt: Date.now(), realized: 0,
+    copy: {}, follow: [], hidden: [], search: [],
+    notif: { friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, priceAlerts: true, deposits: true, announce: true },
+    launched: 0, createdAt: Date.now(), realized: 0, equity: [],
     settings: { quickButton: true, sound: false, lang: 'English' },
   };
 }
@@ -253,7 +254,8 @@ export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
   const px = t ? price(t) : 0;
   const gross = (qty * px) / SOL();
   const impact = t ? clamp(gross / liqSol(t), 0, 0.9) : 0;
-  if (impact * 100 > p.slip && !t.rugged) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + p.slip + '%)' };
+  const sslip = p.sellSlip ?? p.slip;
+  if (impact * 100 > sslip && !t.rugged) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + sslip + '%)' };
   const fill = px * (1 - impact);
   const proceeds = (qty * fill) / SOL();
   const fee = proceeds * 0.01 + p.fee + p.tip;
@@ -324,6 +326,12 @@ export function toggleWatch(id) {
   save(); emit('state');
   return i < 0;
 }
+export function toggleFollow(id) {
+  const i = S.follow.indexOf(id);
+  if (i >= 0) S.follow.splice(i, 1); else S.follow.push(id);
+  save(); emit('state');
+  return i < 0;
+}
 export function toggleCopy(botId, sol = 0.05) {
   if (S.copy[botId]) delete S.copy[botId]; else S.copy[botId] = { sol };
   save(); emit('state');
@@ -389,6 +397,7 @@ export function start() {
     if (tickN % rint(4, 8) === 0 || Math.random() < 0.12) spawnOne();
     if (tickN % 9 === 0) botCall();
     checkOrders(); checkAlerts();
+    if (tickN % 4 === 0) { S.equity.push({ t: ts, v: portfolio().total * SOL() }); if (S.equity.length > 400) S.equity.shift(); }
     if (tickN % 5 === 0) flush();
     emit('tick');
   }, CONFIG.tickMs);

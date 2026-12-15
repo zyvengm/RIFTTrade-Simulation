@@ -1,40 +1,52 @@
-// S11 Settings: trade settings (preset), preferensi, reset, about.
-import { S, save, resetAccount } from '../engine.js';
-import { I, LOGO, openSheet, closeSheet } from '../ui.js';
-import { esc } from '../util.js';
+// S11 Settings: menu utama + Notification Settings + Preferences + Wallet + Security.
+import { S, save, resetAccount, portfolio, SOL_USD } from '../engine.js';
+import { I, LOGO, userAvatar, openSheet, closeSheet, showToast } from '../ui.js';
+import { presetSheet } from '../sheets.js';
+import { esc, fmtSol, fmtUsd, shortAddr, hashStr } from '../util.js';
 
+let page = 'main';
+const ch = I.chevR.replace('<svg', '<svg class="ch"');
 export function mount(root) {
+  document.getElementById('view').classList.add('nonav');
+  const hdr = (title, back) => `<div class="hd c"><button class="ib" ${back ? 'data-sub="main"' : 'data-back'}>${I.back}</button><div class="ttl">${title}</div><span style="width:34px"></span></div>`;
+  const item = (ic, label, attr, v = '') => `<button class="mi" ${attr}>${ic}<span class="g">${label}</span>${v ? `<span class="v">${v}</span>` : ''}${ch}</button>`;
+  const tog = (key, label, desc, grp) => `<button class="mi" data-tg="${grp}:${key}" style="padding:16px 0"><span class="g"><b style="font-weight:600">${label}</b><div class="v" style="font-size:14px;margin-top:4px">${desc}</div></span><i class="sw ${(grp === 'notif' ? S.notif : S.settings)[key] ? 'on' : ''}"></i></button>`;
   const draw = () => {
-    root.innerHTML = `<div class="top"><button class="ico" data-back>${I.back}</button><h1>Settings</h1></div>
-      <div class="card" style="display:flex;gap:12px;align-items:center"><img src="${LOGO}" width="52" height="52" style="border-radius:12px;image-rendering:pixelated" alt=""><div class="grow"><b>${esc(S.handle)}</b><div class="sub">Simulation account · virtual SOL</div></div><button class="btn sm" data-name>Edit</button></div>
-      <div class="menu">
-        <button data-presets>Trade Settings (presets)<span class="c">›</span></button>
-        <button data-tog="quickButton">Show quick buy button<i class="sw ${S.settings.quickButton ? 'on' : ''}"></i></button>
-        <button data-tog="sound">Sound effects<i class="sw ${S.settings.sound ? 'on' : ''}"></i></button>
-        <a href="#/rewards">Rewards &amp; Tools<span class="c">›</span></a>
-        <button data-about>About RIFT<span class="c">›</span></button>
-        <button data-reset style="color:var(--dn)">Reset account<span class="c">›</span></button>
-      </div>`;
+    if (page === 'main') {
+      root.innerHTML = `${hdr('Settings')}
+        <div style="display:flex;gap:14px;align-items:center;padding:8px 16px">${userAvatar({ handle: S.handle, hue: 280 }, 'round')}<div><b style="font-size:20px">${esc(S.handle)}</b><div class="pill" style="margin-top:8px;height:32px;font-size:13px;color:var(--mut)">UID: ${String(hashStr(S.handle)).slice(0, 8)} ${I.copy.replace('<svg', '<svg width="14" height="14"')}</div></div></div>
+        <div class="rew" data-go="#/rewards"><div><b>Rewards</b><span>Earn credits from <em>trading volume</em></span></div><img src="${LOGO}" alt=""></div>
+        <div class="sg">
+          ${item(I.sliders, 'Trade Settings', 'data-ts')}${item(I.bell, 'Notification Settings', 'data-sub="notif"')}${item(I.wallet, 'Wallet Manager', 'data-wal')}${item(I.shield, 'Security', 'data-sub="sec"')}${item(I.sliders, 'Preferences', 'data-sub="pref"')}${item(I.ban, 'Blacklist', 'data-bl')}${item(I.gift, 'Rewards &amp; Tools', 'data-go="#/rewards"')}${item(I.help, 'Help &amp; Support', 'data-help')}${item(I.info, 'About Us', 'data-about', '1.0.0')}
+        </div>`;
+    } else if (page === 'notif') {
+      root.innerHTML = `${hdr('Notification Settings', true)}<div class="tabs line" style="padding-top:6px"><button class="on" style="font-size:18px">General</button><button style="font-size:18px">Chain Alerts</button></div><div class="sg">
+        <div class="mut" style="padding:16px 0 4px;border-left:3px solid #444;padding-left:8px;margin-top:10px">Social Activity</div>${tog('friendsCallouts', "Friends' Callouts", 'Get notified when friends post callouts', 'notif')}${tog('friendsTrades', "Friends' Trades", 'Get notified when friends buy or sell', 'notif')}${tog('newFollowers', 'New Followers', 'Notifications when someone follows you', 'notif')}${tog('leaderboard', 'Leaderboard Alerts', 'Notify you when you reach the Top', 'notif')}
+        <div class="mut" style="padding:16px 0 4px;border-left:3px solid #444;padding-left:8px;margin-top:10px">Price Alerts</div>${tog('priceAlerts', 'Price Alerts', 'Price moves and market activity you care about', 'notif')}
+        <div class="mut" style="padding:16px 0 4px;border-left:3px solid #444;padding-left:8px;margin-top:10px">Account &amp; Platform</div>${tog('announce', 'Announcements', 'Activity, market news, etc.', 'notif')}</div>`;
+    } else if (page === 'pref') {
+      root.innerHTML = `${hdr('Preferences', true)}<div class="sg">${tog('quickButton', 'Quick buy button', 'Show the quick buy button on token cards', 'settings')}${tog('sound', 'Sound effects', 'Play a sound on fills and alerts', 'settings')}</div>`;
+    } else if (page === 'sec') {
+      root.innerHTML = `${hdr('Security', true)}<div class="sg"><div class="card" style="margin:12px 0"><b>Simulation account</b><div class="mut" style="margin-top:6px;line-height:1.4">There are no real funds, keys or passwords in RIFT. Your progress lives in this browser only.</div></div>
+        <button class="mi" data-reset style="color:var(--dn)">${I.ban}<span class="g">Reset account</span>${ch}</button></div>`;
+    }
   };
   root.addEventListener('click', (e) => {
-    const g = e.target.closest('[data-tog]'); if (g) { S.settings[g.dataset.tog] = !S.settings[g.dataset.tog]; save(); draw(); return; }
-    if (e.target.closest('[data-name]')) {
-      const sh = openSheet(`<h3>Your handle</h3><div class="field"><input id="h" maxlength="24" value="${esc(S.handle)}"></div><button class="btn pri block" id="ok">Save</button>`);
-      sh.querySelector('#ok').onclick = () => { const v = sh.querySelector('#h').value.trim(); if (v.length >= 3) { S.handle = v; save(); closeSheet(); draw(); } };
+    const s = e.target.closest('[data-sub]'); if (s) { page = s.dataset.sub; draw(); return; }
+    const tg = e.target.closest('[data-tg]'); if (tg) { const [g, k] = tg.dataset.tg.split(':'); const o = g === 'notif' ? S.notif : S.settings; o[k] = !o[k]; save(); draw(); return; }
+    if (e.target.closest('[data-ts]')) return presetSheet();
+    if (e.target.closest('[data-wal]')) {
+      const p = portfolio();
+      return openSheet(`<div class="sh-t">Wallet Manager</div><div class="opt on"><span class="l"><span class="cdot" style="width:40px;height:40px">${I.sol.replace('<svg', '<svg width="20" height="20"')}</span><span>Solana · Main<small>${shortAddr(hashStr(S.handle))}...${shortAddr(hashStr(S.handle) + 1).slice(-4)}</small></span></span><span style="text-align:right">${fmtSol(S.balance, 4)} SOL<small>${fmtUsd(S.balance * SOL_USD())}</small></span></div><div class="mut" style="font-size:13px;margin-top:4px">Virtual wallet. Total assets ${fmtUsd(p.total * SOL_USD())}.</div>`);
     }
-    if (e.target.closest('[data-presets]')) {
-      const sh = openSheet(`<h3>Trade presets</h3>${S.presets.map((p, i) => `<div class="card" style="margin:0 0 10px"><b>Preset ${i + 1}</b>
-        <div class="lbl">Slippage %</div><div class="field"><input data-i="${i}" data-k="slip" type="number" value="${p.slip}"></div>
-        <div class="lbl">Priority fee (SOL)</div><div class="field"><input data-i="${i}" data-k="fee" type="number" step="0.0001" value="${p.fee}"></div>
-        <div class="lbl">Tip (SOL)</div><div class="field"><input data-i="${i}" data-k="tip" type="number" step="0.0001" value="${p.tip}"></div></div>`).join('')}<button class="btn pri block" id="ok">Save</button>`);
-      sh.querySelector('#ok').onclick = () => { sh.querySelectorAll('input').forEach((x) => { const v = parseFloat(x.value); if (v >= 0) S.presets[+x.dataset.i][x.dataset.k] = v; }); save(); closeSheet(); };
-    }
-    if (e.target.closest('[data-about]')) openSheet(`<div style="text-align:center"><img src="${LOGO}" width="96" style="image-rendering:pixelated" alt=""><h3>RIFT Trade Simulation</h3><p class="mut">A memecoin trading game. Every price, token and trader is generated. Balances are virtual. This is not financial advice and no real funds are involved.</p></div>`);
+    if (e.target.closest('[data-bl]')) return openSheet(`<div class="sh-t">Blacklist</div><div class="mut" style="padding:20px 0 30px;text-align:center">No blocked tokens or traders.</div>`);
+    if (e.target.closest('[data-help]')) return openSheet(`<div class="sh-t">Help &amp; Support</div><p class="mut" style="line-height:1.5">RIFT is a trading simulation. Buy tokens in Trenches or Discover, watch the chart, then sell. Tokens with high dev holding or top-10 concentration rug more often. Reset anytime from Security.</p>`);
+    if (e.target.closest('[data-about]')) return openSheet(`<div style="text-align:center"><img src="${LOGO}" width="96" style="image-rendering:pixelated" alt=""><div class="sh-t" style="justify-content:center">RIFT Trade Simulation</div><p class="mut" style="line-height:1.5">A memecoin trading game. Every price, token and trader is generated. Balances are virtual. Not financial advice.</p></div>`);
     if (e.target.closest('[data-reset]')) {
-      const sh = openSheet(`<h3>Reset account?</h3><p class="mut">Balance, positions, trades and rewards go back to the start.</p><div style="display:flex;gap:10px"><button class="btn block" data-close>Cancel</button><button class="btn sell block" id="ok">Reset</button></div>`);
-      sh.querySelector('#ok').onclick = () => { resetAccount(); closeSheet(); draw(); };
+      const sh = openSheet(`<div class="sh-t">Reset account?</div><p class="mut">Balance, positions, trades and rewards go back to the start.</p><div class="row2"><button class="btn" data-close>Cancel</button><button class="btn sell" id="ok">Reset</button></div>`);
+      sh.querySelector('#ok').onclick = () => { resetAccount(); closeSheet(); showToast('Account reset'); page = 'main'; draw(); };
     }
   });
   draw();
-  return { state: draw };
+  return { state: draw, destroy: () => { page = 'main'; document.getElementById('view').classList.remove('nonav'); } };
 }

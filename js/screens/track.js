@@ -1,35 +1,46 @@
-// S3 Track: Callouts, Friends Feed, Wallet Tracker.
-import { S, callouts, tokens, listTokens } from '../engine.js';
-import { I, avatar, emptyState } from '../ui.js';
-import { fmtUsd, fmtPct, fmtAge, cls, esc, fmtTime } from '../util.js';
+// S3 Track: Callouts, Friends Feed, Wallet Tracker (Activity / Signal).
+import { S, callouts, tokens, listTokens, bots } from '../engine.js';
+import { I, avatar, userAvatar, emptyState, selectSheet, hashStr } from '../ui.js';
+import { presetSheet, quickSheet } from '../sheets.js';
+import { fmtUsd, fmtAge, cls, esc } from '../util.js';
 
-let tab = 'callouts';
+let tab = 'callouts', sub = 'activity', order = 'Latest';
 export function mount(root) {
-  root.innerHTML = `<div class="top"><h1>Track</h1><button class="ico" data-go="#/settings">${I.gear}</button></div>
-    <div class="tabs" id="tt"><button data-t="callouts">Callouts</button><button data-t="friends">Friends Feed</button><button data-t="wallet">Wallet Tracker</button></div><div id="list"></div>`;
-  const list = root.querySelector('#list');
-  const card = (c) => {
-    const t = tokens.get(c.tokenId); const mc = t ? t.mc : c.mc0; const g = (mc / c.mc0 - 1) * 100;
-    return `<div class="card" data-open="${c.tokenId}"><div style="display:flex;gap:10px;align-items:center">${avatar({ sym: c.handle, hue: c.hue }, 'sm')}
-      <div class="grow"><b>${esc(c.handle)}</b> <span class="tag">Callout</span><div class="sub">${fmtAge(Date.now() - c.ts)} ago</div></div></div>
-      <p style="margin:8px 0">${esc(c.text)} <b class="pri">$${esc(c.sym)}</b></p>
-      <div class="kv"><span>Called at MC</span><span>${fmtUsd(c.mc0)}</span></div>
-      <div class="kv"><span>Now</span><span>${fmtUsd(mc)} <b class="${cls(g)}">${fmtPct(g)}</b></span></div></div>`;
+  root.innerHTML = `<div class="hd"><div class="tabs" id="tt"><button data-t="callouts">Callouts</button><button data-t="friends">Friends Feed</button><button data-t="wallet">Wallet Tracker</button></div><button class="ib">${I.search}</button></div><div id="body"></div>`;
+  const body = root.querySelector('#body');
+  const post = (c) => {
+    const t = tokens.get(c.tokenId); const mc = t ? t.mc : c.mc0; const g = mc / c.mc0 - 1;
+    const pos = 100 + (hashStr(c.id) % 900); const bot = bots.find((b) => b.id === c.bot) || { handle: c.handle, hue: c.hue };
+    return `<div class="post" ${t ? `data-open="${t.id}"` : ''}>${userAvatar(bot, 'round s')}<div class="bd"><div class="who"><div><b>${esc(c.handle)}</b><span>@${esc(c.handle.toLowerCase().replace(/\W/g, ''))}</span></div><span>${fmtAge(Date.now() - c.ts)}</span></div>
+      <p>${esc(c.text)} <b class="pri">$${esc(c.sym)}</b></p>
+      <div class="pc">${t ? avatar(t, 'xs') : ''}<div class="a"><b>${esc(c.sym)}</b><span>${t ? fmtAge(Date.now() - t.born) : ''}</span><div>MC <b>${fmtUsd(mc)}</b></div></div><div class="p">Position<b>${fmtUsd(pos)}</b></div><div class="p">PnL<b class="${cls(g)}">${g >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pos * g))}</b></div></div>
+      <div class="acts"><span>${I.heart}</span><span>${I.repeat}Callback</span></div></div></div>`;
   };
   function draw() {
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    if (tab === 'callouts') list.innerHTML = callouts.length ? callouts.slice(0, 25).map(card).join('') : emptyState();
-    else if (tab === 'friends') {
-      const rows = callouts.filter((c) => S.copy[c.bot]);
-      list.innerHTML = rows.length ? rows.slice(0, 25).map(card).join('') : emptyState('Copy traders on the Traders tab to fill your feed');
+    if (tab === 'callouts' || tab === 'friends') {
+      let rows = tab === 'friends' ? callouts.filter((c) => S.follow.includes(c.bot) || S.copy[c.bot]) : callouts.slice();
+      if (order === 'Oldest') rows.reverse();
+      body.innerHTML = `<div class="tb"><button class="pill">${I.globe.replace('<svg', '<svg width="18" height="18"')}All ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><button class="pill" data-ord>${order} ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><span class="sp"></span><button class="pill sq">${I.scan}</button><button class="pill sq">${I.filter}</button></div>` +
+        (rows.length ? rows.slice(0, 25).map(post).join('') : emptyState(tab === 'friends' ? 'Follow traders on the Traders tab to fill your feed' : 'No Data'));
     } else {
       const ev = [];
-      for (const t of listTokens()) for (const f of t.feed.slice(0, 6)) if (f.usd > 400) ev.push({ t, f });
+      for (const t of listTokens()) for (const f of t.feed.slice(0, 5)) if (f.usd > (sub === 'signal' ? 900 : 350)) ev.push({ t, f });
       ev.sort((a, b) => b.f.ts - a.f.ts);
-      list.innerHTML = ev.length ? ev.slice(0, 40).map(({ t, f }) => `<div class="row" data-open="${t.id}">${avatar(t, 'sm')}<div class="grow"><div class="nm">${esc(t.sym)} <span class="${f.side === 'buy' ? 'up' : 'dn'}">${f.side.toUpperCase()}</span></div><div class="sub">${f.who} · ${fmtTime(f.ts).slice(-5)}</div></div><div class="right"><b>${fmtUsd(f.usd)}</b><div class="sub" style="justify-content:flex-end">MC ${fmtUsd(f.mc)}</div></div></div>`).join('') : emptyState('Watching wallets...');
+      body.innerHTML = `<div class="tabs sm" style="padding-top:0"><button class="on">Wallet Tracker</button><button>X Tracker</button><button>Signal</button></div>
+        <div class="chips"><button class="chip ${sub === 'activity' ? 'on' : ''}" data-sub="activity">Activity</button><button class="chip ${sub === 'signal' ? 'on' : ''}" data-sub="signal">Signal</button></div>
+        <div class="tb" style="padding-top:0"><div class="pill split" style="padding:0 6px"><button class="cdot" style="width:22px;height:22px;margin-right:4px">${I.sol.replace('<svg', '<svg width="12" height="12"')}</button><button>${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button></div><button class="pill" data-q style="box-shadow:inset 0 0 0 1px #fff">${I.bolt}${S.quick}<span class="cdot" style="width:18px;height:18px">${I.sol.replace('<svg', '<svg width="10" height="10"')}</span></button><div class="pill split"><button data-pp>P${S.preset + 1}</button><button data-pg>${I.hex.replace('<svg', '<svg width="18" height="18"')}</button></div><span class="sp"></span><button class="pill">All ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><button class="pill sq">${I.filter}</button></div>` +
+        (ev.length ? ev.slice(0, 40).map(({ t, f }) => `<div class="dr" data-open="${t.id}"><div class="c1">${avatar(t, 's')}<div><div class="nmx">${esc(t.sym)} <span class="${f.side === 'buy' ? 'up' : 'dn'}" style="font-size:13px">${f.side.toUpperCase()}</span></div><small>${f.who} · ${fmtAge(Date.now() - f.ts)}</small></div></div><div class="c3" style="flex:1"><b>${fmtUsd(f.usd)}</b><small>MC ${fmtUsd(f.mc)}</small></div></div>`).join('') : emptyState('No Data'));
     }
   }
-  root.addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; draw(); } });
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; draw(); return; }
+    const s = e.target.closest('[data-sub]'); if (s) { sub = s.dataset.sub; draw(); return; }
+    if (e.target.closest('[data-ord]')) return selectSheet('Order', ['Latest', 'Oldest'], order, (v) => { order = v; draw(); });
+    if (e.target.closest('[data-q]')) return quickSheet(draw);
+    if (e.target.closest('[data-pp]')) { S.preset = (S.preset + 1) % 3; draw(); return; }
+    if (e.target.closest('[data-pg]')) presetSheet(draw);
+  });
   draw();
-  return { tick: () => { if (tab !== 'callouts' || Math.random() < 0.5) draw(); }, state: draw };
+  return { tick: () => { if (tab === 'wallet' ? Math.random() < 0.4 : Math.random() < 0.15) draw(); }, state: draw };
 }
