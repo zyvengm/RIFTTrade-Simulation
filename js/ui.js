@@ -87,8 +87,22 @@ export function userAvatar(u, size = 'round s') {
   return `<div class="av ${size}" style="box-shadow:none;border-color:#2a2a2a"><img src="${pixelSrc(hashStr(u.handle || u.sym || 'u'), u.hue ?? 280)}" alt=""></div>`;
 }
 
+const SPARK = '<path d="M0-7c.6 4.200 2.800 6.400 7 7-4.200.6-6.400 2.800-7 7-.6-4.200-2.800-6.400-7-7 4.200-.6 6.400-2.800 7-7z"/>';
+export function emptyIllo() {
+  return `<svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><ellipse cx="60" cy="88" rx="34" ry="4" fill="#161616"/><circle cx="76" cy="26" r="15" fill="#8b5cf6"/>
+    <path d="M60 30l7.500 15.200 16.800 2.400-12.100 11.800 2.900 16.700L60 67.200l-15.100 7.900 2.900-16.700-12.100-11.800 16.800-2.400z" fill="#2c2c2c" stroke="#3a3a3a"/><circle cx="60" cy="55" r="3.500" fill="#d9d9d9"/>
+    <g fill="#5a5a5a" transform="translate(30 30) scale(.45)">${SPARK}</g><g fill="#6b6b6b" transform="translate(98 78) scale(.4)">${SPARK}</g></svg>`;
+}
+export function emptyChartIllo() {
+  return `<svg viewBox="0 0 130 110" width="130" height="110" aria-hidden="true"><ellipse cx="62" cy="100" rx="44" ry="4" fill="#161616"/><circle cx="84" cy="22" r="14" fill="#8b5cf6"/>
+    <rect x="28" y="22" width="72" height="72" rx="13" fill="#262626" stroke="#333"/>
+    <g stroke-linecap="round"><path d="M46 42v34" stroke="#777" stroke-width="2.500"/><rect x="41.500" y="50" width="9" height="18" rx="3" fill="#8a8a8a"/>
+    <path d="M64 36v46" stroke="#a78bfa" stroke-width="2.500"/><rect x="59.500" y="42" width="9" height="30" rx="3" fill="#a78bfa"/>
+    <path d="M82 46v36" stroke="#cfcfcf" stroke-width="2.500"/><rect x="77.500" y="56" width="9" height="16" rx="3" fill="#e6e6e6"/></g>
+    <g fill="#5a5a5a" transform="translate(21 28) scale(.45)">${SPARK}</g><g fill="#6b6b6b" transform="translate(108 86) scale(.4)">${SPARK}</g></svg>`;
+}
 export function emptyState(msg = 'No Data') {
-  return `<div class="empty"><img src="${LOGO}" alt=""><div>${esc(msg)}</div></div>`;
+  return `<div class="empty">${emptyIllo()}<div>${esc(msg)}</div></div>`;
 }
 
 // ---- sheet ----

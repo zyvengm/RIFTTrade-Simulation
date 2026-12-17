@@ -332,3 +332,80 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .pf-av img, .banner { image-rendering: pixelated; }
 .tfr .ib { padding: 0; width: 30px; }
 .banner img { -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 74%); mask-image: radial-gradient(circle, #000 52%, transparent 74%); width: 120px; right: 10px; bottom: -10px; }
+
+/* ---- Portfolio: tampilan awal persis referensi ---- */
+.pf-top { height: 92px; padding: 16px 16px 0; display: flex; gap: 22px; align-items: flex-start; position: relative; overflow: hidden;
+  background: radial-gradient(120% 90% at 0 0, rgba(139,92,246,.14), transparent 60%); }
+.pf-top::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.22) 1px, transparent 1.2px); background-size: 7px 7px; -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%); mask-image: linear-gradient(180deg, #000, transparent 85%); opacity: .35; pointer-events: none; }
+.pf-top .ib { background: none; border: 0; width: 28px; height: 28px; position: relative; }
+.pf-top .ib svg { width: 28px; height: 28px; }
+.pf-top .sp { flex: 1; }
+.pf-av { width: 80px; height: 80px; border-radius: 50%; margin: 8px 0 0 16px; position: relative; background: #f3e6b8; border: 2px solid #000; box-shadow: 0 0 0 1px #262626; }
+.pf-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; image-rendering: pixelated; }
+.pf-av .ed { width: 22px; height: 22px; right: -2px; bottom: 0; background: #2a2a2a; }
+.pf-n { padding: 14px 16px 0; } .pf-n h2 { font-size: 22px; letter-spacing: 0; font-weight: 800; } .pf-n .hdl { font-size: 16px; color: #6c6c6c; margin-top: 2px; }
+.pf-f { padding-top: 14px; font-size: 15px; gap: 14px; } .pf-f b { color: #fff; } .pf-f .lk { color: #4da3ff; font-weight: 500; }
+.pf-m { padding: 10px 16px 16px; gap: 14px; font-size: 13.5px; border-bottom: 1px solid #161616; }
+.ta { padding: 16px 16px 0; color: #6c6c6c; font-size: 15px; display: block; }
+.big { padding: 6px 16px 0; font-size: 30px; font-weight: 800; letter-spacing: 0; }
+.big .rr { display: flex; gap: 10px; align-items: center; }
+.rng { background: transparent; border: 1px solid #2c2c2c; padding: 3px; border-radius: 22px; }
+.rng button { height: 32px; padding: 0 10px; font-size: 14px; color: #8a8a8a; font-weight: 500; }
+.rng button.on { background: #1d1d1d; color: #fff; }
+.cal { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #2c2c2c; display: grid; place-items: center; color: #fff; flex: none; }
+.dl { padding: 2px 16px 0; font-size: 15px; font-weight: 500; }
+.pfw { min-height: 200px; position: relative; border-bottom: 1px solid #161616; display: flex; align-items: center; justify-content: center; }
+.pfw .pfc { height: 190px; margin: 0; }
+.nod { flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #8a8a8a; font-size: 15px; padding: 18px 0 20px; display: flex; }
+.bp { border-top: 0; border-bottom: 1px solid #161616; padding: 14px 16px; }
+.bp .k { font-size: 16px; } .bp .v { font-size: 22px; }
+.bp .ib { width: 40px; height: 40px; border: 1px solid #333; }
+.chip.on { background: #262626; }
+.chips .chip { background: #1c1c1c; }
+.chips .chip.on { background: #2a2a2a; color: #fff; }
+.empty { padding: 36px 20px 40px; } .empty svg { display: inline-block; }
+.empty img { display: none; }
+
+/* ---- Portfolio: ukuran disetel dari pengukuran screenshot referensi (lebar 390) ---- */
+.pf-top { height: 78px; padding: 22px 16px 0; gap: 0; justify-content: space-between; }
+.pf-top .ib { width: 26px; height: 26px; margin-left: 20px; }
+.pf-top .ib:first-child { margin-left: 0; }
+.pf-top .ib svg { width: 26px; height: 26px; }
+.pf-av { width: 78px; height: 78px; margin: 14px 0 0 16px; }
+.pf-av .ed { width: 22px; height: 22px; }
+.pf-n { padding: 14px 16px 0; } .pf-n h2 { font-size: 23px; line-height: 28px; } .pf-n .hdl { font-size: 16px; line-height: 20px; margin-top: 2px; }
+.pf-f { padding: 12px 16px 0; font-size: 15px; line-height: 22px; gap: 14px; }
+.pf-m { padding: 6px 16px 17px; font-size: 13px; line-height: 18px; gap: 14px; }
+.pf-m svg { width: 15px; height: 15px; }
+.ta { padding: 15px 16px 0; font-size: 14px; line-height: 18px; }
+.big { padding: 9px 16px 0; font-size: 25px; line-height: 30px; }
+.rng { padding: 3px; } .rng button { height: 24px; padding: 0 9px; font-size: 13px; border-radius: 12px; }
+.cal { width: 30px; height: 30px; } .cal svg { width: 16px; height: 16px; }
+.big .rr { gap: 9px; }
+.dl { padding: 6px 16px 0; font-size: 13px; line-height: 18px; }
+.pfw { min-height: 0; display: block; }
+.nod { padding: 12px 0 13px; } .nod svg { width: 112px; height: 95px; } .nod { gap: 13px; font-size: 14px; line-height: 18px; }
+.pfw .pfc { height: 170px; }
+.bp { padding: 9px 16px; }
+.bp .k { font-size: 14px; } .bp .v { font-size: 18px; gap: 10px; }
+.bp .ib { width: 30px; height: 30px; } .bp .ib svg { width: 16px; height: 16px; }
+#tt.pft { border-bottom: 1px solid #1a1a1a; }
+.pft button { font-size: 18px !important; padding: 15px 0 12px !important; }
+.pfsub .chips { padding-top: 18px; }
+.pfsub .chip { height: 30px; font-size: 14px; padding: 0 13px; }
+
+/* ---- Portfolio: putaran akhir (selaraskan dengan referensi) ---- */
+.pf-top { height: 110px; padding: 40px 20px 0; }
+.pf-top .ib { width: 24px; height: 24px; margin-left: 28px; }
+.pf-top .ib svg { width: 24px; height: 24px; }
+.pf-av { background: #f3e6b8; margin-top: 8px; }
+.pf-av svg { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.rng button { height: 26px; padding: 0 8px; font-size: 13px; font-weight: 500; }
+.rng { padding: 3px; gap: 0; border-radius: 17px; }
+.nod { padding-bottom: 8px; }
+.pfsub .chips { padding: 18px 16px 0; gap: 8px; flex-wrap: nowrap; }
+.pfsub .chip { height: 30px; font-size: 13px; font-weight: 500; padding: 0 12px; white-space: nowrap; flex: none; }
+.pfsub .chip:nth-child(3) { margin-left: auto; }
+.pft button { font-size: 17px !important; }
+.pfsub .chips .sp { flex: 1; } .pfsub .chip:nth-child(3){margin-left:0}
+.pft button:not(.on){color:#cfcfcf !important}.pft button{font-weight:600 !important}

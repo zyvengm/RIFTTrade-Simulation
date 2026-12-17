@@ -226,7 +226,7 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
   if (!t) return { ok: false, err: 'Token not found' };
   if (!(sol > 0)) return { ok: false, err: 'Enter an amount' };
   const total = sol + p.fee + p.tip;
-  if (total > S.balance + 1e-9) return { ok: false, err: 'Insufficient balance' };
+  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds. Tap + in Portfolio to add virtual SOL' : 'Insufficient balance' };
   const impact = clamp(sol / liqSol(t), 0, 0.9);
   if (impact * 100 > p.slip) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + p.slip + '%)' };
   const fill = price(t) * (1 + impact);
@@ -265,7 +265,7 @@ export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
   S.balance = Math.max(0, S.balance + net);
   pos.qty -= qty; pos.costSol -= cost; pos.realized += pnl; S.realized += pnl;
   if (t) t.mc *= 1 - impact * 0.7;
-  const tr = { id: 'x' + Date.now() + Math.random(), tokenId, sym: pos.sym, hue: pos.hue, side: 'sell', sol: proceeds, qty, price: fill, mc: t ? t.mc : 0, fee, pnl, cost, ts: Date.now() };
+  const tr = { held: Date.now() - (pos.firstBuy || Date.now()), id: 'x' + Date.now() + Math.random(), tokenId, sym: pos.sym, hue: pos.hue, side: 'sell', sol: proceeds, qty, price: fill, mc: t ? t.mc : 0, fee, pnl, cost, ts: Date.now() };
   S.trades.unshift(tr); if (S.trades.length > 300) S.trades.pop();
   if (pos.qty < 1e-6) { pos.closed = true; pos.qty = 0; }
   awardVolume(proceeds * SOL());
@@ -349,6 +349,12 @@ export function launchToken({ name, sym, devBuy, platform }) {
   if (devBuy > 0) buy(t.id, devBuy, 0, true);
   save(); emit('state');
   return { ok: true, token: t };
+}
+export function deposit(sol) {
+  if (!(sol > 0) || sol > 1000) return false;
+  S.balance += sol; S.startBalance += sol; // setoran dihitung sebagai modal, bukan profit
+  save(); emit('state'); toast('Added ' + sol + ' SOL (virtual)', 'ok');
+  return true;
 }
 export function claimTask(key, credits) {
   nowDay();
