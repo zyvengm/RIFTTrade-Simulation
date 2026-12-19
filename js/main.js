@@ -10,16 +10,17 @@ import * as token from './screens/token.js';
 import * as cooking from './screens/cooking.js';
 import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
+import * as bank from './screens/bank.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
 let cur = null, curName = '';
 
 function buildNav(active) {
-  nav.style.display = ['token', 'cooking', 'settings', 'rewards'].includes(active) ? 'none' : 'flex';
-  document.getElementById('view').classList.toggle('nonav', ['token', 'cooking', 'settings', 'rewards'].includes(active));
+  nav.style.display = ['token', 'cooking', 'settings', 'rewards', 'bank'].includes(active) ? 'none' : 'flex';
+  document.getElementById('view').classList.toggle('nonav', ['token', 'cooking', 'settings', 'rewards', 'bank'].includes(active));
   nav.innerHTML = TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('');
 }
 function route() {

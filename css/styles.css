@@ -409,3 +409,21 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .pft button { font-size: 17px !important; }
 .pfsub .chips .sp { flex: 1; } .pfsub .chip:nth-child(3){margin-left:0}
 .pft button:not(.on){color:#cfcfcf !important}.pft button{font-weight:600 !important}
+
+/* ---- Bank ---- */
+.bk-card { margin: 8px 16px 0; padding: 18px; border-radius: 20px; background: linear-gradient(145deg, #2a1650 0%, #120a24 60%, #0a0a0a 100%); border: 1px solid #2c2150; }
+.bk-bal { font-size: 36px; font-weight: 800; margin: 4px 0 10px; }
+.bk-acct { display: flex; align-items: center; gap: 6px; color: #cfc4ee; font-size: 14px; letter-spacing: .04em; }
+.bk-acct .ib { width: 26px; height: 26px; } .bk-acct .ib svg { width: 15px; height: 15px; }
+.bk-bp { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #ffffff14; font-size: 14px; }
+.bk-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px 16px 6px; }
+.bk-acts button { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #ddd; }
+.bk-acts i { width: 48px; height: 48px; border-radius: 50%; background: #1a1a1a; border: 1px solid #2a2a2a; display: grid; place-items: center; }
+.bk-acts i svg { width: 20px; height: 20px; }
+.bk-h { padding: 18px 16px 6px; font-size: 17px; font-weight: 700; }
+.bk-tx { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #141414; }
+.bk-ic { width: 36px; height: 36px; border-radius: 50%; background: #1d1d1d; display: grid; place-items: center; } .bk-ic svg { width: 16px; height: 16px; }
+.bk-tm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .bk-tm b { font-size: 14.5px; font-weight: 600; } .bk-tm small, .bk-ta small { color: var(--mut); font-size: 12px; }
+.bk-ta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; } .bk-ta b { font-size: 15px; }
+.bk-empty { padding: 36px 24px; text-align: center; color: var(--mut); font-size: 14px; }
+.bk-m button { font-size: 13px; }

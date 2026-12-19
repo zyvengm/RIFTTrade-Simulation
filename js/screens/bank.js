@@ -1,0 +1,80 @@
+// Bank: akun virtual (USD). Deposit, pindah ke Buying Power, withdraw, kirim ke user lain, riwayat.
+import { S, bots, SOL_USD, portfolio, bankDeposit, bankFund, bankWithdraw, bankSend, BANK_LIMIT } from '../engine.js';
+import { I, openSheet, closeSheet, showToast, avatar } from '../ui.js';
+import { fmtTime, esc } from '../util.js';
+const fmtUsd = (n) => '$' + (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const acctFmt = (a) => String(a).replace(/(\d{3})(?=\d)/g, '$1 ');
+const TX = {
+  deposit: { l: (t) => 'Deposit · ' + esc(t.method || 'Virtual card'), c: 'up', s: '+' },
+  withdraw: { l: () => 'Withdraw from Buying Power', c: 'up', s: '+' },
+  fund: { l: () => 'Moved to Buying Power', c: '', s: '' },
+  send: { l: (t) => 'Sent to @' + esc(t.to), c: '', s: '' },
+};
+
+export function mount(root) {
+  const draw = () => {
+    const b = S.bank, bp = portfolio().total * SOL_USD();
+    root.innerHTML = `<div class="hd c"><button class="ib" data-back>${I.back}</button><div class="ttl">Bank</div><span style="width:34px"></span></div>
+      <div class="bk-card"><div class="mut">Bank balance</div><div class="bk-bal">${fmtUsd(b.usd)}</div>
+        <div class="bk-acct"><span>RIFT ${acctFmt(b.acct)}</span><button class="ib" data-copy aria-label="Copy account number">${I.copy}</button></div>
+        <div class="bk-bp"><span class="mut">Buying Power</span><b>${fmtUsd(bp)}</b></div></div>
+      <div class="bk-acts">
+        <button data-act="deposit"><i>${I.plus}</i>Deposit</button>
+        <button data-act="fund"><i>${I.swap}</i>To trading</button>
+        <button data-act="withdraw"><i>${I.back}</i>Withdraw</button>
+        <button data-act="send"><i>${I.share || I.swap}</i>Send</button></div>
+      <p class="mut" style="margin:6px 16px 0;font-size:12.5px;line-height:1.45">Virtual money for the simulation. No real funds are involved.</p>
+      <div class="bk-h">Transaction history</div>
+      ${b.txs.length ? b.txs.map((t) => { const m = TX[t.type] || TX.deposit; return `<div class="bk-tx"><div class="bk-ti">${t.type === 'send' ? avatar({ handle: t.to, hue: t.hue ?? 280 }, 'round s') : `<span class="bk-ic ${t.type}">${t.type === 'deposit' ? I.plus : I.swap}</span>`}</div>
+        <div class="bk-tm"><b>${m.l(t)}</b><small>${fmtTime(t.ts)}${t.note ? ' · ' + esc(t.note) : ''}</small></div>
+        <div class="bk-ta"><b class="${t.usd > 0 ? 'up' : ''}">${t.usd > 0 ? '+' : '−'}${fmtUsd(Math.abs(t.usd))}</b><small>Bal ${fmtUsd(t.bal)}</small></div></div>`; }).join('') : `<div class="bk-empty">No transactions yet. Tap Deposit to add virtual funds.</div>`}`;
+  };
+
+  // Sheet jumlah generik: chip cepat + input + tombol.
+  function amountSheet({ title, desc, avail, quick, cta, extra = '', pre, run }) {
+    const pct = avail != null;
+    const chips = pct ? [25, 50, 100].map((p) => `<button data-p="${p}">${p === 100 ? 'Max' : p + '%'}</button>`).join('') : quick.map((v) => `<button data-v="${v}">$${v.toLocaleString('en-US')}</button>`).join('');
+    const sh = openSheet(`<div class="sh-t">${title}</div><p class="mut" style="margin:0 0 12px;line-height:1.45">${desc}</p>${extra}
+      <div class="qa">${chips}</div><div class="field"><span>$</span><input id="am" type="number" inputmode="decimal" min="0" placeholder="0.00"></div>
+      <div class="mut" id="er" style="color:#ff5c6c;min-height:18px;font-size:13px;margin-bottom:8px"></div><button class="btn w" id="go">${cta}</button>`);
+    const am = sh.querySelector('#am'); if (pre) am.value = pre;
+    sh.addEventListener('click', (e) => {
+      const v = e.target.closest('[data-v]'), p = e.target.closest('[data-p]');
+      if (v) am.value = v.dataset.v;
+      if (p) am.value = (Math.floor(avail * (+p.dataset.p / 100) * 100) / 100).toFixed(2);
+      if (v || p) sh.querySelectorAll('.qa button').forEach((x) => x.classList.toggle('on', x === (v || p)));
+    });
+    sh.querySelector('#go').onclick = () => {
+      const r = run(parseFloat(am.value), sh);
+      if (r.ok) closeSheet(); else sh.querySelector('#er').textContent = r.err;
+    };
+  }
+  const METHODS = ['Virtual card', 'Bank transfer', 'E-wallet'];
+  function act(a) {
+    const bp = portfolio().total * SOL_USD();
+    if (a === 'deposit') {
+      let m = METHODS[0];
+      amountSheet({ title: 'Deposit', desc: `Add virtual funds to your bank account. Up to ${fmtUsd(BANK_LIMIT.deposit)} per deposit, ${fmtUsd(BANK_LIMIT.daily)} per day.`, quick: [100, 500, 1000, 5000], cta: 'Deposit',
+        extra: `<div class="qa bk-m">${METHODS.map((x, i) => `<button data-m="${x}" class="${i ? '' : 'on'}">${x}</button>`).join('')}</div>`,
+        run: (v, sh) => bankDeposit(v, m) });
+      const sh = document.querySelector('.sheet');
+      sh.addEventListener('click', (e) => { const x = e.target.closest('[data-m]'); if (x) { m = x.dataset.m; sh.querySelectorAll('[data-m]').forEach((y) => y.classList.toggle('on', y === x)); } });
+    } else if (a === 'fund') {
+      amountSheet({ title: 'Move to Buying Power', desc: `Available in bank: ${fmtUsd(S.bank.usd)}. Converted to SOL at $${SOL_USD()}.`, avail: S.bank.usd, cta: 'Move funds', run: (v) => bankFund(v) });
+    } else if (a === 'withdraw') {
+      amountSheet({ title: 'Withdraw to bank', desc: `Buying Power available: ${fmtUsd(bp)}. Moves your SOL balance back into the bank.`, avail: bp, cta: 'Withdraw', run: (v) => bankWithdraw(v) });
+    } else if (a === 'send') {
+      amountSheet({ title: 'Send to a user', desc: `Available in bank: ${fmtUsd(S.bank.usd)}. Pick a trader or type a handle.`, avail: S.bank.usd, cta: 'Send',
+        extra: `<div class="field"><span>@</span><input id="to" list="hl" placeholder="handle" autocapitalize="off" autocomplete="off"><datalist id="hl">${bots.map((b) => `<option value="${esc(b.handle)}">`).join('')}</datalist></div>
+          <div class="field"><input id="nt" maxlength="60" placeholder="Note (optional)"></div>`,
+        run: (v, sh) => bankSend(sh.querySelector('#to').value, v, sh.querySelector('#nt').value) });
+    }
+  }
+  root.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]'); if (a) return act(a.dataset.act);
+    if (e.target.closest('[data-copy]')) { try { navigator.clipboard.writeText(String(S.bank.acct)); } catch (err) { /* abaikan */ } showToast('Account number copied'); }
+  });
+  draw();
+  return { state: draw, destroy: () => document.getElementById('view').classList.remove('nonav') };
+}

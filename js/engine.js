@@ -38,6 +38,7 @@ function defaultState() {
     tasks: { day: new Date().toDateString(), vol: 0, trades: 0, claimed: {}, spun: false },
     copy: {}, follow: [], hidden: [], search: [],
     notif: { friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, priceAlerts: true, deposits: true, announce: true },
+    bank: { usd: 0, acct: String(rint(100000000, 999999999)), txs: [] },
     launched: 0, createdAt: Date.now(), realized: 0, equity: [],
     settings: { quickButton: true, sound: false, lang: 'English' },
   };
@@ -226,7 +227,7 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
   if (!t) return { ok: false, err: 'Token not found' };
   if (!(sol > 0)) return { ok: false, err: 'Enter an amount' };
   const total = sol + p.fee + p.tip;
-  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds. Tap + in Portfolio to add virtual SOL' : 'Insufficient balance' };
+  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds. Open Bank (+ in Portfolio) to deposit virtual funds' : 'Insufficient balance' };
   const impact = clamp(sol / liqSol(t), 0, 0.9);
   if (impact * 100 > p.slip) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + p.slip + '%)' };
   const fill = price(t) * (1 + impact);
@@ -355,6 +356,61 @@ export function deposit(sol) {
   S.balance += sol; S.startBalance += sol; // setoran dihitung sebagai modal, bukan profit
   save(); emit('state'); toast('Added ' + sol + ' SOL (virtual)', 'ok');
   return true;
+}
+// ---------- Bank (akun virtual, USD) ----------
+export const BANK_LIMIT = { deposit: 10000, daily: 50000 };
+const cents = (n) => Math.round(n * 100) / 100;
+function bankTx(type, usd, extra) {
+  const b = S.bank;
+  b.txs.unshift({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, usd, ts: Date.now(), bal: b.usd, ...extra });
+  if (b.txs.length > 200) b.txs.length = 200;
+}
+function bankDone(msg) { save(); emit('state'); toast(msg, 'ok'); return { ok: true }; }
+export function bankDeposit(amount, method) {
+  const usd = cents(amount);
+  if (!(usd >= 1)) return { ok: false, err: 'Minimum deposit is $1' };
+  if (usd > BANK_LIMIT.deposit) return { ok: false, err: 'Max per deposit is $' + BANK_LIMIT.deposit.toLocaleString('en-US') };
+  const day = new Date().toDateString();
+  const today = S.bank.txs.filter((t) => t.type === 'deposit' && new Date(t.ts).toDateString() === day).reduce((a, t) => a + t.usd, 0);
+  if (today + usd > BANK_LIMIT.daily) return { ok: false, err: 'Daily deposit limit is $' + BANK_LIMIT.daily.toLocaleString('en-US') };
+  S.bank.usd = cents(S.bank.usd + usd);
+  bankTx('deposit', usd, { method: method || 'Virtual card' });
+  return bankDone('Deposited $' + usd.toFixed(2) + ' (virtual)');
+}
+// Bank -> Buying Power (SOL). Dihitung sebagai modal, bukan profit.
+export function bankFund(amount) {
+  const usd = cents(amount);
+  if (!(usd > 0)) return { ok: false, err: 'Enter an amount' };
+  if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
+  const sol = usd / SOL();
+  S.bank.usd = cents(S.bank.usd - usd); S.balance += sol; S.startBalance += sol;
+  bankTx('fund', -usd, { sol });
+  return bankDone('Moved $' + usd.toFixed(2) + ' to Buying Power');
+}
+// Buying Power -> Bank.
+export function bankWithdraw(amount) {
+  const usd = cents(amount);
+  if (!(usd > 0)) return { ok: false, err: 'Enter an amount' };
+  const sol = usd / SOL();
+  if (sol > S.balance + 1e-9) return { ok: false, err: 'Insufficient Buying Power' };
+  S.balance = Math.max(0, S.balance - sol); S.startBalance = Math.max(0, S.startBalance - sol);
+  S.bank.usd = cents(S.bank.usd + usd);
+  bankTx('withdraw', usd, { sol });
+  return bankDone('Withdrew $' + usd.toFixed(2) + ' to bank');
+}
+// Transfer ke trader lain (bot) lewat handle.
+export function bankSend(handle, amount, note) {
+  const h = String(handle || '').trim().replace(/^@/, '');
+  const usd = cents(amount);
+  if (!h) return { ok: false, err: 'Enter a recipient handle' };
+  if (h.toLowerCase() === S.handle.toLowerCase()) return { ok: false, err: "You can't send to yourself" };
+  const to = bots.find((b) => b.handle.toLowerCase() === h.toLowerCase());
+  if (!to) return { ok: false, err: 'User @' + h + ' not found' };
+  if (!(usd >= 1)) return { ok: false, err: 'Minimum transfer is $1' };
+  if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
+  S.bank.usd = cents(S.bank.usd - usd);
+  bankTx('send', -usd, { to: to.handle, hue: to.hue, note: String(note || '').slice(0, 60) });
+  return bankDone('Sent $' + usd.toFixed(2) + ' to @' + to.handle);
 }
 export function claimTask(key, credits) {
   nowDay();

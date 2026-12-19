@@ -104,12 +104,12 @@ export function mount(root) {
     const p = e.target.closest('[data-ps]'); if (p) { ps = p.dataset.ps; sub(); body(); return; }
     const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); const rr = sell(s.dataset.sell, 100); if (!rr.ok) showToast(rr.err, 'err'); head(); body(); return; }
     const c = e.target.closest('[data-cancel]'); if (c) { cancelOrder(c.dataset.cancel); return; }
-    if (e.target.closest('[data-add]')) return addSheet();
+    if (e.target.closest('[data-add]')) { location.hash = '#/bank'; return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-assets]')) return assetsSheet();
     if (e.target.closest('[data-sort]')) { sortBy = 'Total Return'; sub(); body(); return; }
     if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Total Return'], sortBy, (v) => { sortBy = v; sub(); body(); });
-    if (e.target.closest('[data-more]')) return selectSheet('More', ['Reset account', 'Cancel'], '', (v) => { if (v === 'Reset account') location.hash = '#/settings'; });
+    if (e.target.closest('[data-more]')) return selectSheet('More', ['Bank account', 'Reset account', 'Cancel'], '', (v) => { if (v === 'Bank account') location.hash = '#/bank'; if (v === 'Reset account') location.hash = '#/settings'; });
     if (e.target.closest('[data-edit]')) {
       const sh = openSheet(`<div class="sh-t">Your handle</div><div class="field"><input id="h" maxlength="24" value="${esc(S.handle)}"></div><button class="btn w" id="ok">Save</button>`);
       sh.querySelector('#ok').onclick = () => { const v = sh.querySelector('#h').value.trim(); if (v.length >= 3) { S.handle = v; save(); closeSheet(); location.hash = '#/portfolio'; location.reload(); } };
