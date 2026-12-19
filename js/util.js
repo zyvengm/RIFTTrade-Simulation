@@ -36,6 +36,14 @@ export function fmtNum(n) {
 export function fmtSol(n, d = 4) {
   return String(parseFloat(Number(n).toFixed(d)));
 }
+// Saldo SOL; nilai sangat kecil memakai notasi subscript: 0.0000243 -> 0.0<sub>4</sub>243
+export function fmtSolSub(n) {
+  const v = Number(n);
+  if (!v) return '0';
+  if (v >= 0.001) return fmtSol(v, v >= 100 ? 2 : 4);
+  const m = v.toFixed(12).match(/^0\.(0+)(\d{1,3})/);
+  return m ? '0.0<sub>' + m[1].length + '</sub>' + m[2] : '0';
+}
 export function fmtPrice(p) {
   if (p === 0) return '$0';
   if (p >= 1) return '$' + p.toFixed(2);

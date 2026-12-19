@@ -57,6 +57,7 @@ export const I = {
   trend: st('<path d="M3 17l6-6 4 4 8-9"/>'),
   scan: st('<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"/>'),
   lock: st('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
+  listfilter: st('<circle cx="12" cy="12" r="9"/><path d="M8 9.500h8M9.500 12.500h5M11 15.500h2"/>'),
 };
 export const LOGO = 'assets/logo.png';
 
@@ -101,8 +102,14 @@ export function emptyChartIllo() {
     <path d="M82 46v36" stroke="#cfcfcf" stroke-width="2.500"/><rect x="77.500" y="56" width="9" height="16" rx="3" fill="#e6e6e6"/></g>
     <g fill="#5a5a5a" transform="translate(21 28) scale(.45)">${SPARK}</g><g fill="#6b6b6b" transform="translate(108 86) scale(.4)">${SPARK}</g></svg>`;
 }
-export function emptyState(msg = 'No Data') {
-  return `<div class="empty">${emptyIllo()}<div>${esc(msg)}</div></div>`;
+export function emptyWalletIllo() {
+  return `<svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><ellipse cx="60" cy="90" rx="30" ry="3.500" fill="#141414"/><circle cx="77" cy="27" r="14" fill="#84e32a"/>
+    <rect x="30" y="32" width="58" height="26" rx="7" fill="#383838"/><rect x="26" y="38" width="68" height="46" rx="11" fill="#2c2c2c"/>
+    <rect x="75" y="55" width="21" height="14" rx="7" fill="#dcdcdc"/><circle cx="83" cy="62" r="2.200" fill="#84e32a"/>
+    <g fill="#d6efdc" transform="translate(22 24) scale(.5)">${SPARK}</g><g fill="none" stroke="#7a7a7a" stroke-width="1.500" transform="translate(100 78) scale(.42)">${SPARK}</g></svg>`;
+}
+export function emptyState(msg = 'No Data', art = emptyIllo) {
+  return `<div class="empty">${art()}<div>${esc(msg)}</div></div>`;
 }
 
 // ---- sheet ----
