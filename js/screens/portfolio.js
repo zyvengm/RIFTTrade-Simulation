@@ -3,7 +3,9 @@ import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, deposit, SO
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 
-let tab = 'positions', ps = 'open', sortBy = 'Recent', hideSmall = false;
+let tab = 'positions', ps = 'open', sortBy = 'Recent', hideSmall = false, plMode = 'unrealized';
+// Label chip P&L: Open bisa ganti Unrealized <-> Total Return, Closed selalu Realized.
+const plLabel = () => (ps === 'open' ? (plMode === 'total' ? 'Total Return' : 'Unrealized') : 'Realized');
 const SOLC = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pfsol" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#pfsol)" d="M6 16h13l-2 2.500H4zM6 5.500h13l-2 2.500H4zM6 10.700h13l-2 2.500H4z"/></svg>';
 const TRI = '<i class="tri"></i>';
 export function mount(root) {
@@ -33,7 +35,7 @@ export function mount(root) {
   function sub() {
     const el = $('#sub');
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    const pl = ps === 'open' ? 'Unrealized' : 'Realized';
+    const pl = plLabel();
     el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button><button class="chip on" data-sort>${pl}${I.swap.replace('<svg', '<svg width="14" height="14"')}</button><button class="chip on" data-sortr>${sortBy === 'Recent' ? 'Recent' : pl}${TRI}</button><button class="ib flt ${hideSmall ? 'act' : ''}" data-hide aria-label="Hide small positions">${I.listfilter}</button></div>` : '';
   }
   function body() {
@@ -41,10 +43,12 @@ export function mount(root) {
     if (tab === 'positions') {
       let ids = Object.keys(S.positions).filter((id) => (ps === 'open' ? S.positions[id].qty > 0 : S.positions[id].qty <= 0 && S.positions[id].realized !== 0));
       if (hideSmall && ps === 'open') ids = ids.filter((id) => posValue(id) * SOL_USD() >= 1);
-      const val = (id) => (ps === 'open' ? posValue(id) - S.positions[id].costSol : S.positions[id].realized);
+      const val = (id) => (ps === 'open' ? posValue(id) - S.positions[id].costSol + (plMode === 'total' ? S.positions[id].realized : 0) : S.positions[id].realized);
+      // Modal awal untuk % Total Return = sisa cost + cost dari bagian yang sudah dijual
+      const invested = (id) => S.positions[id].costSol + S.trades.reduce((a, t) => (t.tokenId === id && t.side === 'sell' ? a + (t.cost || 0) : a), 0);
       ids.sort(sortBy === 'Recent' ? (a, b) => (S.positions[b].firstBuy || 0) - (S.positions[a].firstBuy || 0) : (a, b) => val(b) - val(a));
       list.innerHTML = ids.length ? ids.map((id) => {
-        const p = S.positions[id], t = tokens.get(id), v = ps === 'open' ? posValue(id) : 0, pnl = val(id), pc = p.costSol && ps === 'open' ? (pnl / p.costSol) * 100 : 0;
+        const p = S.positions[id], t = tokens.get(id), v = ps === 'open' ? posValue(id) : 0, pnl = val(id), base = plMode === 'total' ? invested(id) : p.costSol, pc = base && ps === 'open' ? (pnl / base) * 100 : 0;
         return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${fmtUsd(p.costSol * SOL_USD())} · ${fmtUsd(v * SOL_USD())}` : 'Closed'}</div></div>
           <div class="r"><b class="${cls(pnl)}">${pnl >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pnl) * SOL_USD())}</b>${ps === 'open' ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pc)}</span><br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
       }).join('') : emptyState('No Holdings', emptyWalletIllo);
@@ -109,10 +113,10 @@ export function mount(root) {
     if (e.target.closest('[data-add]')) { location.hash = '#/bank'; return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-assets]')) return assetsSheet();
-    if (e.target.closest('[data-sort]')) { sortBy = 'PnL'; sub(); body(); return; }
+    if (e.target.closest('[data-sort]')) { if (ps === 'open') { plMode = plMode === 'total' ? 'unrealized' : 'total'; sub(); body(); } return; }
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) return calSheet();
-    if (e.target.closest('[data-sortr]')) { const pl = ps === 'open' ? 'Unrealized' : 'Realized'; return selectSheet('Sort by', ['Recent', pl], sortBy === 'Recent' ? 'Recent' : pl, (v) => { sortBy = v === 'Recent' ? 'Recent' : 'PnL'; sub(); body(); }); }
+    if (e.target.closest('[data-sortr]')) { const pl = plLabel(); return selectSheet('Sort by', ['Recent', pl], sortBy === 'Recent' ? 'Recent' : pl, (v) => { sortBy = v === 'Recent' ? 'Recent' : 'PnL'; sub(); body(); }); }
     if (e.target.closest('[data-more]')) return selectSheet('More', ['Bank account', 'Reset account', 'Cancel'], '', (v) => { if (v === 'Bank account') location.hash = '#/bank'; if (v === 'Reset account') location.hash = '#/settings'; });
   });
   head(); sub(); body();
