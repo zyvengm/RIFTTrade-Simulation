@@ -38,7 +38,7 @@ function defaultState() {
     tasks: { day: new Date().toDateString(), vol: 0, trades: 0, claimed: {}, spun: false },
     copy: {}, follow: [], hidden: [], search: [],
     notif: { friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, priceAlerts: true, deposits: true, announce: true },
-    bank: { usd: 0, acct: String(rint(100000000, 999999999)), txs: [] },
+    bank: { usd: 0, acct: String(rint(100000000, 999999999)), txs: [], profile: null, fails: 0, lockUntil: 0 },
     launched: 0, createdAt: Date.now(), realized: 0, equity: [],
     settings: { quickButton: true, sound: false, lang: 'English' },
   };
@@ -365,8 +365,17 @@ function bankTx(type, usd, extra) {
   b.txs.unshift({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, usd, ts: Date.now(), bal: b.usd, ...extra });
   if (b.txs.length > 200) b.txs.length = 200;
 }
-function bankDone(msg) { save(); emit('state'); toast(msg, 'ok'); return { ok: true }; }
+// Gerbang: akun harus terdaftar dan UI harus sudah memverifikasi PIN (token sekali pakai, 30 detik).
+let authTok = 0;
+export function bankAuthorize() { authTok = Date.now() + 30000; }
+function bankGate() {
+  if (!S.bank.profile) return { ok: false, err: 'Create your bank account first' };
+  if (authTok < Date.now()) return { ok: false, err: 'PIN required' };
+  return null;
+}
+function bankDone(msg) { authTok = 0; save(); emit('state'); toast(msg, 'ok'); return { ok: true }; }
 export function bankDeposit(amount, method) {
+  const gate = bankGate(); if (gate) return gate;
   const usd = cents(amount);
   if (!(usd >= 1)) return { ok: false, err: 'Minimum deposit is $1' };
   if (usd > BANK_LIMIT.deposit) return { ok: false, err: 'Max per deposit is $' + BANK_LIMIT.deposit.toLocaleString('en-US') };
@@ -379,6 +388,7 @@ export function bankDeposit(amount, method) {
 }
 // Bank -> Buying Power (SOL). Dihitung sebagai modal, bukan profit.
 export function bankFund(amount) {
+  const gate = bankGate(); if (gate) return gate;
   const usd = cents(amount);
   if (!(usd > 0)) return { ok: false, err: 'Enter an amount' };
   if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
@@ -389,6 +399,7 @@ export function bankFund(amount) {
 }
 // Buying Power -> Bank.
 export function bankWithdraw(amount) {
+  const gate = bankGate(); if (gate) return gate;
   const usd = cents(amount);
   if (!(usd > 0)) return { ok: false, err: 'Enter an amount' };
   const sol = usd / SOL();
@@ -400,6 +411,7 @@ export function bankWithdraw(amount) {
 }
 // Transfer ke trader lain (bot) lewat handle.
 export function bankSend(handle, amount, note) {
+  const gate = bankGate(); if (gate) return gate;
   const h = String(handle || '').trim().replace(/^@/, '');
   const usd = cents(amount);
   if (!h) return { ok: false, err: 'Enter a recipient handle' };
