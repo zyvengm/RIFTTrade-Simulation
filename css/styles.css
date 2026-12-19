@@ -383,13 +383,13 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .tabs.pft button { font-size: 18px; font-weight: 700; color: #d7d7d7; padding: 14px 0 12px; }
 .tabs.pft button.on { color: #fff; }
 .tabs.pft button.on::after { width: 18px; margin-left: -9px; bottom: -1px; }
-.pfsub .chips { padding: 16px 16px 0; gap: 6px; flex-wrap: nowrap; }
-.pfsub .chip { height: 30px; padding: 0 10px; font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; background: #1f1f1f; color: #818181; }
+.pfsub .chips { padding: 16px 10px 0; gap: 4px; flex-wrap: nowrap; }
+.pfsub .chip { height: 30px; padding: 0 8px; gap: 4px; font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; background: #1f1f1f; color: #818181; }
 .pfsub .chip.on { background: #2e2e2e; color: #fff; }
 .pfsub .chip[data-ps="open"].on { background: #383838; }
 .pfsub .chip[data-sort] { margin-left: 2px; }
 .pfsub .chip svg { color: #818181; }
-.pfsub .ib.flt { width: 30px; height: 30px; background: #1d1d1d; color: #e6e6e6; flex: none; }
+.pfsub .ib.flt { width: 28px; height: 28px; background: #1d1d1d; color: #e6e6e6; flex: none; }
 .pfsub .ib.flt svg { width: 18px; height: 18px; }
 .pfsub .ib.flt.act { background: #383838; color: var(--pri2); }
 .pfsub + #list .empty { padding-top: 48px; color: #585858; font-size: 15px; }
