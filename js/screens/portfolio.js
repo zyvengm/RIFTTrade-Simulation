@@ -3,7 +3,11 @@ import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, deposit, SO
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 
-let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = 'unrealized', hideSmall = false;
+// Mode PnL (Unrealized / Total Return) disimpan supaya tetap sama setelah refresh.
+const MODE_KEY = 'rift.pnlMode';
+function loadMode() { try { return localStorage.getItem(MODE_KEY) === 'total' ? 'total' : 'unrealized'; } catch (e) { return 'unrealized'; } }
+function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* abaikan */ } }
+let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false;
 const SOLC = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pfsol" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#pfsol)" d="M6 16h13l-2 2.500H4zM6 5.500h13l-2 2.500H4zM6 10.700h13l-2 2.500H4z"/></svg>';
 const TRI = '<i class="tri"></i>';
 export function mount(root) {
@@ -120,7 +124,7 @@ export function mount(root) {
     if (e.target.closest('[data-add]')) { location.hash = '#/bank'; return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-assets]')) return assetsSheet();
-    if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; sub(); body(); return; }
+    if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; saveMode(pnlMode); sub(); body(); return; }
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) return calSheet();
     if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first', 'Lowest PnL first']);
