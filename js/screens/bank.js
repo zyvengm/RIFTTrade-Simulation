@@ -63,7 +63,7 @@ export function mount(root) {
         <button data-act="fund"><i>${I.swap}</i>To trading</button>
         <button data-act="withdraw"><i>${I.back}</i>Withdraw</button>
         <button data-act="send"><i>${I.share || I.swap}</i>Send</button></div>
-      <p class="mut" style="margin:6px 16px 0;font-size:12.5px;line-height:1.45">Virtual money for the simulation. No real funds are involved.</p>
+      <p class="mut" style="margin:6px 16px 0;font-size:12.5px;line-height:1.45">Virtual money for the simulation. No real funds are involved. <button data-chpin style="color:var(--pri2);font-weight:600;font-size:12.5px">Change PIN</button></p>
       <div class="bk-h">Transaction history</div>
       ${b.txs.length ? b.txs.map((t) => { const m = TX[t.type] || TX.deposit; return `<div class="bk-tx"><div class="bk-ti">${t.type === 'send' ? avatar({ handle: t.to, hue: t.hue ?? 280 }, 'round s') : `<span class="bk-ic ${t.type}">${t.type === 'deposit' ? I.plus : I.swap}</span>`}</div>
         <div class="bk-tm"><b>${m.l(t)}</b><small>${fmtTime(t.ts)}${t.note ? ' · ' + esc(t.note) : ''}</small></div>
@@ -94,6 +94,15 @@ export function mount(root) {
       if (r.ok) closeSheet(); else { er.textContent = r.err; btn.disabled = false; }
     };
   }
+  function pinSheet() {
+    const sh = openSheet(`<div class="sh-t">Change PIN</div>${pinIn('o', 'Current PIN')}${pinIn('n', 'New 6-digit PIN')}${pinIn('n2', 'Repeat new PIN')}
+      <div class="bk-er" id="er"></div><button class="btn w" id="go">Save new PIN</button>`);
+    sh.querySelector('#go').onclick = async () => {
+      const btn = sh.querySelector('#go'), v = (id) => sh.querySelector('#' + id).value; btn.disabled = true;
+      const r = await changePin(v('o'), v('n'), v('n2'));
+      if (r.ok) { closeSheet(); showToast('PIN updated', 'ok'); } else { sh.querySelector('#er').textContent = r.err; btn.disabled = false; }
+    };
+  }
   const METHODS = ['Virtual card', 'Bank transfer', 'E-wallet'];
   function act(a) {
     const bp = portfolio().total * SOL_USD();
@@ -116,6 +125,7 @@ export function mount(root) {
     }
   }
   root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-chpin]')) return pinSheet();
     if (e.target.closest('[data-lock]')) { lock(); draw(); return; }
     const a = e.target.closest('[data-act]'); if (a) return act(a.dataset.act);
     if (e.target.closest('[data-copy]')) { try { navigator.clipboard.writeText(String(S.bank.acct)); } catch (err) { /* abaikan */ } showToast('Account number copied'); }
