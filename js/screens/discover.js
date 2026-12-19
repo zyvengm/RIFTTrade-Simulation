@@ -6,7 +6,7 @@ import { esc } from '../util.js';
 let tab = 'hot', q = '';
 export function mount(root) {
   root.innerHTML = `
-    <div class="hd"><button data-go="#/portfolio">${userAvatar({ handle: S.handle, hue: 280 }, 'round s')}</button>
+    <div class="hd"><button data-go="#/portfolio">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round s')}</button>
       <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker" value="${esc(q)}"></div>
       <button class="ib" data-go="#/rewards">${I.gift}</button></div>
     <div class="tabs" id="tt" style="padding-top:4px"><button data-t="watch">Watchlist</button><button data-t="hot">Hot Searches</button><button data-t="trending">Trending</button></div>

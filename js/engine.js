@@ -23,6 +23,7 @@ function defaultState() {
   return {
     v: CONFIG.version,
     handle: 'Rifter' + rint(100, 999),
+    displayName: '', bio: '', avatar: '', banner: '',
     balance: CONFIG.startBalance,
     startBalance: CONFIG.startBalance,
     positions: {}, trades: [], orders: [], alerts: [], watch: [],

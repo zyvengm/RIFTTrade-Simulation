@@ -14,7 +14,7 @@ export function mount(root) {
   const draw = () => {
     if (page === 'main') {
       root.innerHTML = `${hdr('Settings')}
-        <div style="display:flex;gap:14px;align-items:center;padding:8px 16px">${userAvatar({ handle: S.handle, hue: 280 }, 'round')}<div><b style="font-size:20px">${esc(S.handle)}</b><div class="pill" style="margin-top:8px;height:32px;font-size:13px;color:var(--mut)">UID: ${String(hashStr(S.handle)).slice(0, 8)} ${I.copy.replace('<svg', '<svg width="14" height="14"')}</div></div></div>
+        <div style="display:flex;gap:14px;align-items:center;padding:8px 16px">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round')}<div><b style="font-size:20px">${esc(S.handle)}</b><div class="pill" style="margin-top:8px;height:32px;font-size:13px;color:var(--mut)">UID: ${String(hashStr(S.handle)).slice(0, 8)} ${I.copy.replace('<svg', '<svg width="14" height="14"')}</div></div></div>
         <div class="rew" data-go="#/rewards"><div><b>Rewards</b><span>Earn credits from <em>trading volume</em></span></div><img src="${LOGO}" alt=""></div>
         <div class="sg">
           ${item(I.sliders, 'Trade Settings', 'data-ts')}${item(I.bell, 'Notification Settings', 'data-sub="notif"')}${item(I.wallet, 'Wallet Manager', 'data-wal')}${item(I.shield, 'Security', 'data-sub="sec"')}${item(I.sliders, 'Preferences', 'data-sub="pref"')}${item(I.ban, 'Blacklist', 'data-bl')}${item(I.gift, 'Rewards &amp; Tools', 'data-go="#/rewards"')}${item(I.help, 'Help &amp; Support', 'data-help')}${item(I.info, 'About Us', 'data-about', '1.0.0')}

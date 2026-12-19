@@ -7,7 +7,7 @@ let tab = 'callers', range = '24H', sortBy = 'Follow time', desc = true;
 const RK = { '24H': 1, '7D': 0.8, '30D': 0.6 };
 export function mount(root) {
   root.innerHTML = `<div class="hd"><div class="tabs" id="tt"><button data-t="leaderboard">Leaderboard</button><button data-t="callers">Top Callers</button><button data-t="track">Track</button><button data-t="renames">Renames</button><button data-t="copy">CopyTrade</button></div>
-    <button class="ib" id="srch">${I.search}</button><button class="ib" data-go="#/portfolio">${userAvatar({ handle: S.handle, hue: 280 }, 'round xs')}</button></div><div id="body"></div>`;
+    <button class="ib" id="srch">${I.search}</button><button class="ib" data-go="#/portfolio">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round xs')}</button></div><div id="body"></div>`;
   const body = root.querySelector('#body');
   const chipsOf = (b) => {
     const r = mulberry32(hashStr(b.id)); const pool = listTokens().slice(0, 40);
