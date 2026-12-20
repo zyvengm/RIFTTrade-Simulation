@@ -1,14 +1,18 @@
 // S1 Discover: Watchlist / Hot Searches / Trending (tata letak mengikuti referensi).
 // Atas: avatar + search + gift + bell, saldo + tombol Bank, banner carousel.
 // Watchlist: chip chain, All / Default, edit; chip timeframe, sort, filter; kolom Age/Liq, Vol/TXs, MC/1h%.
-import { S, listTokens, portfolio, SOL_USD, tokenChange, toggleWatch } from '../engine.js';
+import { S, listTokens, portfolio, SOL_USD, toggleWatch } from '../engine.js';
 import { I, LOGO, userAvatar, emptyState, selectSheet, showToast } from '../ui.js';
 import { filterSheet } from '../sheets.js';
 import { fmtUsd } from '../util.js';
 import { discoverRow } from './discover-row.js';
 import { chainById, chainIcon, chainHasTokens, chainSheet } from '../chains.js';
+import { windowChange } from '../history.js';
 
-const TFS = [['1m', 60], ['5m', 300], ['1h', 3600]];
+const TFS = [['1m', 60], ['5m', 300], ['1h', 3600], ['6h', 21600], ['24h', 86400]];
+const TF_KEY = 'rift.discoverTf';
+function loadTf() { try { const i = TFS.findIndex((x) => x[0] === localStorage.getItem(TF_KEY)); return i >= 0 ? i : 2; } catch (e) { return 2; } }
+function saveTf(v) { try { localStorage.setItem(TF_KEY, v); } catch (e) { /* abaikan */ } }
 const SORTS = ['Time Saved', 'Age', 'Market Cap', 'Volume', 'Change'];
 const SLIDES = [
   ['Your 2026 Recap is here', 'Replay your year in trades', '#/performance'],
@@ -19,8 +23,8 @@ const SLIDES = [
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="dc-ar"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 const caret = I.chevD;
 
-// state layar (bertahan selama sesi)
-let tab = 'watch', q = '', grp = 'all', tfI = 2, sortI = 0, desc = true, showPrice = false, pads = [], edit = false, chain = 'solana';
+// state layar (bertahan selama sesi; jendela waktu juga diingat setelah refresh)
+let tab = 'watch', q = '', grp = 'all', tfI = loadTf(), sortI = 0, desc = true, showPrice = false, pads = [], edit = false, chain = 'solana';
 
 export function mount(root) {
   root.innerHTML = `
@@ -62,7 +66,7 @@ export function mount(root) {
     if (sortI === 1) return Date.now() - t.born;
     if (sortI === 2) return t.mc;
     if (sortI === 3) return t.vol;
-    return tokenChange(t, Math.min(tfSecs(), t.candles.length));
+    return windowChange(t, tfSecs());
   }
   function rowsFor() {
     // Semua token simulasi berasal dari Solana; chain lain belum punya token.
@@ -102,7 +106,7 @@ export function mount(root) {
     if (e.target.closest('[data-px]')) { showPrice = !showPrice; chrome(); draw(); return; }
     if (e.target.closest('[data-bell]')) { showToast('No new notifications'); return; }
     if (e.target.closest('[data-chain]')) return chainSheet(chain, (v) => { chain = v; chrome(); draw(); });
-    if (e.target.closest('[data-tf]')) return selectSheet('Timeframe', TFS.map((x) => x[0]), TFS[tfI][0], (v) => { tfI = TFS.findIndex((x) => x[0] === v); chrome(); draw(); });
+    if (e.target.closest('[data-tf]')) return selectSheet('Age', TFS.map((x) => x[0]), TFS[tfI][0], (v) => { tfI = TFS.findIndex((x) => x[0] === v); saveTf(v); chrome(); draw(); });
     if (e.target.closest('[data-sort]')) {
       return selectSheet('Sort by', SORTS, SORTS[sortI], (v) => {
         const i = SORTS.indexOf(v);
