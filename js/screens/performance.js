@@ -1,12 +1,14 @@
 // Performance: ringkasan hasil trading (24h/7d/30d/All) + kalender PnL harian. Ketuk hari untuk melihat trade-nya.
 import { S, tokens, portfolio, SOL_USD } from '../engine.js';
 import { I, DEFAULT_PFP, avatar, openSheet, selectSheet, hashStr, showToast } from '../ui.js';
-import { esc, fmtAge } from '../util.js';
+import { esc } from '../util.js';
+import { assetsSheet, chainBadge } from '../sheets.js';
 
 const RANGES = [['24h', 864e5], ['7d', 7 * 864e5], ['30d', 30 * 864e5], ['All', Infinity]];
-const SOLC = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pfm" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#pfm)" d="M6 16h13l-2 2.500H4zM6 5.500h13l-2 2.500H4zM6 10.700h13l-2 2.500H4z"/></svg>';
 const TRI = '<i class="tri"></i>';
-let range = 'All';
+let range = 'All', net = 'Solana';
+const LABEL = { Total: 'All networks', Public: 'Public wallets' };
+const empty = () => !['Solana', 'Total', 'Public'].includes(net); // jaringan lain tidak disimulasikan
 
 const sgn = (v) => (v > 0.004 ? 'up' : v < -0.004 ? 'dn' : '');
 const money = (v, plus = false) => { const a = Math.abs(v), s = a.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return (v < -0.004 ? '-' : plus && v > 0.004 ? '+' : '') + '$' + s; };
@@ -20,6 +22,7 @@ export function mount(root) {
   const first = () => { const c = new Date(S.createdAt); return new Date(c.getFullYear(), c.getMonth(), 1); };
 
   function stats() {
+    if (empty()) return { realized: 0, unreal: 0, total: 0, win: null, vol: 0, n: 0 };
     const px = SOL_USD(), since = Date.now() - RANGES.find((r) => r[0] === range)[1];
     const tr = S.trades.filter((t) => t.ts >= since);
     const sells = tr.filter((t) => t.side === 'sell' && t.pnl != null);
@@ -30,6 +33,7 @@ export function mount(root) {
   // Hasil realized per hari (USD) dan jumlah trade per hari, untuk bulan yang ditampilkan.
   function days() {
     const px = SOL_USD(), by = {};
+    if (empty()) return by;
     S.trades.forEach((t) => {
       const d = new Date(t.ts); if (d.getFullYear() !== m.getFullYear() || d.getMonth() !== m.getMonth()) return;
       const o = by[d.getDate()] || (by[d.getDate()] = { pnl: 0, n: 0 }); o.n++; if (t.side === 'sell' && t.pnl != null) o.pnl += t.pnl * px;
@@ -51,7 +55,7 @@ export function mount(root) {
     const atEnd = m.getFullYear() === now.getFullYear() && m.getMonth() === now.getMonth();
     const atStart = m <= first();
     root.innerHTML = `<div class="hd c"><button class="ib" data-back aria-label="Back">${I.back}</button><div class="ttl">Performance</div><button class="ib" data-shr aria-label="Share">${I.share}</button></div>
-      <div class="pm-top"><div class="pm-sel"><button data-net>${SOLC}Solana${TRI}</button><button data-wal>${I.wallet}<span>1/1</span>${TRI}</button></div>
+      <div class="pm-top"><div class="pm-sel"><button data-net aria-haspopup="dialog">${LABEL[net] ? I.wallet : chainBadge(net, 22)}${LABEL[net] || net}${TRI}</button><button data-wal>${I.wallet}<span>${net === 'Solana' || LABEL[net] ? '1/1' : '1'}</span>${TRI}</button></div>
         <div class="rng pm-rng" role="tablist">${RANGES.map(([k]) => `<button role="tab" aria-selected="${k === range}" data-r="${k}" class="${k === range ? 'on' : ''}">${k}</button>`).join('')}</div></div>
       <div class="pm-card"><div class="pm-who"><span class="pm-av">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}</span><b>${esc(S.displayName || S.handle)}</b></div>
         <div class="pm-l">Total Return</div><div class="pm-big ${sgn(st.total)}">${money(st.total)}</div>
@@ -61,6 +65,7 @@ export function mount(root) {
         <div class="pm-nav"><button data-m="-1" aria-label="Previous month" ${atStart ? 'disabled' : ''}>${I.back}</button><button data-m="1" aria-label="Next month" ${atEnd ? 'disabled' : ''} style="transform:scaleX(-1)">${I.back}</button></div></div>
       <div class="pm-w">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span>${x}</span>`).join('')}</div>
       <div class="pm-g">${cells}</div>
+      ${empty() ? `<p class="pm-note">RIFT simulates Solana only, so ${esc(net)} has no activity. Switch back to Solana to see your results.</p>` : ''}
       <p class="pm-note">Daily figures are realized PnL from positions you sold that day. <b>--</b> means no trades, <b>0</b> means trades with no realized result yet. Values use SOL at $${px.toFixed(2)}.</p>`;
   }
 
@@ -80,7 +85,7 @@ export function mount(root) {
     const r = e.target.closest('[data-r]'); if (r) { range = r.dataset.r; return draw(); }
     const mm = e.target.closest('[data-m]'); if (mm && !mm.disabled) { m.setMonth(m.getMonth() + Number(mm.dataset.m)); return draw(); }
     const dd = e.target.closest('[data-day]'); if (dd) return daySheet(+dd.dataset.day);
-    if (e.target.closest('[data-net]')) return selectSheet('Network', ['Solana'], 'Solana', () => {});
+    if (e.target.closest('[data-net]')) return assetsSheet({ current: net, usd: portfolio().total * SOL_USD(), onPick: (v) => { net = v; draw(); } });
     if (e.target.closest('[data-wal]')) return selectSheet('Wallet', ['Wallet 1/1'], 'Wallet 1/1', () => {});
     if (e.target.closest('[data-shr]')) {
       const st = stats(), txt = `RIFT Trade Simulation - ${S.handle} (${range}): total return ${money(st.total, true)}, realized ${money(st.realized, true)}, win rate ${st.win == null ? '--' : st.win.toFixed(1) + '%'}, volume ${money(st.vol)}`;

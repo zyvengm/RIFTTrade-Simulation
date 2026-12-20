@@ -521,3 +521,12 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .pm-note { margin: 16px 18px 30px; color: var(--mut); font-size: 12.5px; line-height: 1.5; } .pm-note b { color: #ddd; }
 .pm-ds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 6px 0 12px; border-bottom: 1px solid #222; } .pm-ds div { display: flex; flex-direction: column; gap: 4px; } .pm-ds small { color: var(--mut); font-size: 12px; } .pm-ds b { font-size: 15px; }
 .pm-dl { max-height: 46vh; overflow: auto; }
+
+/* ---- View Assets ---- */
+.va-t { padding-bottom: 12px; border-bottom: 1px solid #222; margin: 0 -16px 12px; padding-left: 16px; }
+.va-list { max-height: 64vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px 6px; overscroll-behavior: contain; }
+.va { cursor: pointer; } .va .inl { display: flex; align-items: center; gap: 12px; font-weight: 700; } .va .l > span:last-child { display: flex; flex-direction: column; }
+.va-w { display: flex !important; align-items: center; gap: 6px; } .va-w b { font-weight: 600; font-size: 14px; color: #bbb; } .va-w svg { color: var(--mut); }
+.va.on .radio { border-color: #fff; background: radial-gradient(circle, #000 0 4px, #fff 4.5px); }
+.va:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.cb2 { display: grid; place-items: center; border-radius: 50%; color: #0b0b0b; font-weight: 800; flex: none; }
