@@ -1,8 +1,8 @@
-// Daftar chain untuk filter Discover (urutan mengikuti sheet "Select Chain" referensi).
+// Daftar chain untuk filter Discover dan sheet View Assets di Portfolio (urutan mengikuti sheet referensi).
 // Logo diambil dari assets/chains/<file>.png. Kalau file gagal dimuat, tampil lingkaran berhuruf.
-// Catatan: market simulasi RIFT hanya berjalan di Solana. Chain lain bisa dipilih tetapi belum punya token.
+// Catatan: market simulasi RIFT hanya berjalan di Solana. Chain lain bisa dipilih tetapi belum punya token/aset.
 import { I, openSheet, closeSheet } from './ui.js';
-import { esc } from './util.js';
+import { esc, fmtUsd } from './util.js';
 
 export const CHAINS = [
   { id: 'all', name: 'All Chain', globe: true },
@@ -43,4 +43,35 @@ export function chainSheet(current, onPick) {
   const web = WEBVIEW_CHAINS.length ? `<p class="mut" style="margin:14px 0 10px;line-height:1.4">The following chain will open in WebView mode.</p>${WEBVIEW_CHAINS.map(row).join('')}` : '';
   const sh = openSheet(`<div class="sh-t">Select Chain</div><div style="max-height:62vh;overflow-y:auto;overscroll-behavior:contain">${CHAINS.map(row).join('')}${web}</div>`);
   sh.addEventListener('click', (e) => { const d = e.target.closest('[data-ch]'); if (d) { closeSheet(); onPick(d.dataset.ch); } });
+}
+
+// ---------- View Assets (Portfolio) ----------
+// Pilihan: 'total' (Total Assets), 'public' (Public Wallets) atau id chain. Disimpan supaya sama setelah refresh.
+const VIEW_KEY = 'rift.assetView';
+export function loadAssetView() {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    return v === 'total' || v === 'public' || CHAINS.concat(WEBVIEW_CHAINS).some((c) => c.id === v && c.id !== 'all') ? v : 'solana';
+  } catch (e) { return 'solana'; }
+}
+export function saveAssetView(v) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* abaikan */ } }
+// Aset hanya ada di Solana; Total Assets dan Public Wallets mencakup Solana saja.
+export const assetViewHasTokens = (v) => v === 'total' || v === 'public' || chainHasTokens(v);
+// Ikon + nama untuk tombol chain di header Portfolio.
+export function assetViewChip(v) {
+  if (v === 'total' || v === 'public') return { icon: chainIcon(CHAINS[0], 18), name: v === 'total' ? 'All Chain' : 'Public' };
+  const c = chainById(v);
+  return { icon: chainIcon(c, 18), name: c.name };
+}
+// usd: total aset akun dalam USD (semua ada di Solana). Chain lain tampil $0.00.
+export function assetsSheet(current, usd, onPick) {
+  const wal = (n) => `<small style="display:flex;align-items:center;gap:6px">${I.wallet.replace('<svg', '<svg width="15" height="15"')}${n}</small>`;
+  const top = (id, name, note) => `<div class="opt ${current === id ? 'on' : ''}" data-av="${id}"><span>${name}<small>${note}</small></span><span class="inl ${current === id ? '' : 'mut'}">${fmtUsd(usd)} <i class="radio"></i></span></div>`;
+  const row = (c) => {
+    const has = chainHasTokens(c.id), on = current === c.id;
+    return `<div class="opt ${on ? 'on' : ''}" data-av="${c.id}"><span class="l">${chainIcon(c, 40)}<span>${esc(c.name)}${wal(has ? '1/1' : '1')}</span></span><span class="inl ${on ? '' : 'mut'}">${fmtUsd(has ? usd : 0)} <i class="radio"></i></span></div>`;
+  };
+  const list = CHAINS.slice(1).concat(WEBVIEW_CHAINS);
+  const sh = openSheet(`<div class="sh-t">View Assets</div><div style="max-height:62vh;overflow-y:auto;overscroll-behavior:contain">${top('total', 'Total Assets', 'Everything you hold')}${top('public', 'Public Wallets', 'Assets the public can see')}${list.map(row).join('')}</div>`);
+  sh.addEventListener('click', (e) => { const d = e.target.closest('[data-av]'); if (d) { closeSheet(); onPick(d.dataset.av); } });
 }
