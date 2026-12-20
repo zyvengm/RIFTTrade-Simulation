@@ -71,10 +71,10 @@ export function quickSheet(onDone) {
 // Hanya Solana yang disimulasikan di RIFT; jaringan lain tampil $0.00 dan dipakai sebagai filter kosong.
 export const CHAINS = [['Solana', '#14f195'], ['BSC', '#f0b90b'], ['Robinhood', '#c6f432'], ['Base', '#3b82f6'], ['HyperEVM', '#0d9488'], ['Ethereum', '#6366f1'], ['Elysium', '#0e7490'],
   ['X Layer', '#3f3f46'], ['Arbitrum', '#2563eb'], ['Avalanche', '#ef4444'], ['Stable', '#16a34a'], ['Arc', '#1e3a8a'], ['MegaETH', '#d4d4d8'], ['Monad', '#8b5cf6']];
-// Logo jaringan: file lokal assets/chains/<slug>.(svg|png) -> CDN ikon publik -> lingkaran berhuruf.
+// Logo jaringan: file lokal assets/chains/<slug>.(png|svg) -> CDN ikon publik -> lingkaran berhuruf.
 const LLAMA = { solana: 'solana', bsc: 'binance', robinhood: 'robinhood', base: 'base', hyperevm: 'hyperliquid', ethereum: 'ethereum', elysium: 'elysium', 'x-layer': 'x-layer', arbitrum: 'arbitrum', avalanche: 'avalanche', stable: 'stable', arc: 'arc', megaeth: 'megaeth', monad: 'monad' };
 const slug = (n) => n.toLowerCase().replace(/\s+/g, '-');
-const srcs = (n) => { const k = slug(n); return [`assets/chains/${k}.svg`, `assets/chains/${k}.png`, `https://icons.llama.fi/${LLAMA[k] || k}.png`]; };
+const srcs = (n) => { const k = slug(n); return [`assets/chains/${k}.png`, `assets/chains/${k}.svg`, `https://icons.llama.fi/${LLAMA[k] || k}.png`]; };
 export const chainBadge = (name, size = 40) => {
   const c = (CHAINS.find((x) => x[0] === name) || ['', '#6b7280'])[1], l = srcs(name);
   return `<span class="cb2" style="width:${size}px;height:${size}px;background:${c};font-size:${Math.round(size * 0.42)}px" aria-hidden="true"><em>${name[0]}</em><img src="${l[0]}" data-fb="${l.slice(1).join('|')}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`;
@@ -93,7 +93,7 @@ export function assetsSheet({ current, usd, onPick }) {
   const money = (v) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const wal = I.wallet.replace('<svg', '<svg width="15" height="15"');
   const sum = (key, t, s) => `<div class="opt va ${current === key ? 'on' : ''}" data-v="${key}" role="radio" aria-checked="${current === key}" tabindex="0"><span>${t}<small>${s}</small></span><span class="inl">${money(usd)} <i class="radio"></i></span></div>`;
-  const row = (n) => `<div class="opt va ${current === n ? 'on' : ''}" data-v="${n}" role="radio" aria-checked="${current === n}" tabindex="0"><span class="l">${chainBadge(n)}<span>${n}<small class="va-w">${wal}<b>${n === 'Solana' ? '1/1' : '1'}</b></small></span></span><span class="inl">${money(n === 'Solana' ? usd : 0)} <i class="radio"></i></span></div>`;
+  const row = (n) => `<div class="opt va ${current === n ? 'on' : ''}" data-v="${n}" role="radio" aria-checked="${current === n}" tabindex="0"><span class="l">${chainBadge(n, 46)}<span>${n}<small class="va-w">${wal}<b>${n === 'Solana' ? '1/1' : '1'}</b></small></span></span><span class="inl">${money(n === 'Solana' ? usd : 0)} <i class="radio"></i></span></div>`;
   const sh = openSheet(`<div class="sh-t va-t">View Assets</div><div class="va-list">${sum('Total', 'Total Assets', 'Everything you hold')}${sum('Public', 'Public Wallets', 'Assets the public can see')}${CHAINS.map(([n]) => row(n)).join('')}</div>`);
   const pick = (e) => { const d = e.target.closest('[data-v]'); if (d) { closeSheet(); onPick(d.dataset.v); } };
   sh.addEventListener('click', pick);
