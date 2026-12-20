@@ -6,6 +6,7 @@ import { I, LOGO, userAvatar, emptyState, selectSheet, showToast } from '../ui.j
 import { filterSheet } from '../sheets.js';
 import { fmtUsd } from '../util.js';
 import { discoverRow } from './discover-row.js';
+import { chainById, chainIcon, chainHasTokens, chainSheet } from '../chains.js';
 
 const TFS = [['1m', 60], ['5m', 300], ['1h', 3600]];
 const SORTS = ['Time Saved', 'Age', 'Market Cap', 'Volume', 'Change'];
@@ -19,7 +20,7 @@ const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const caret = I.chevD;
 
 // state layar (bertahan selama sesi)
-let tab = 'watch', q = '', grp = 'all', tfI = 2, sortI = 0, desc = true, showPrice = false, pads = [], edit = false;
+let tab = 'watch', q = '', grp = 'all', tfI = 2, sortI = 0, desc = true, showPrice = false, pads = [], edit = false, chain = 'solana';
 
 export function mount(root) {
   root.innerHTML = `
@@ -43,7 +44,7 @@ export function mount(root) {
   function chrome() {
     const fl = $('#fl'), dh = $('#dh');
     if (tab === 'watch') {
-      fl.innerHTML = `<div class="dc-f"><button class="dc-c" data-chain aria-label="Chain"><span class="cdot">${I.sol.replace('<svg', '<svg width="12" height="12"')}</span>${caret}</button><i class="dc-vl"></i>
+      fl.innerHTML = `<div class="dc-f"><button class="dc-c" data-chain aria-label="Chain: ${chainById(chain).name}">${chainIcon(chainById(chain), 22)}${caret}</button><i class="dc-vl"></i>
           <button class="dc-c ${grp === 'all' ? 'on' : ''}" data-g="all">All</button><button class="dc-c ${grp === 'default' ? 'on' : ''}" data-g="default">Default</button>
           <button class="dc-c ic ${edit ? 'on' : ''}" data-edit aria-label="Edit watchlist">${I.pen}</button></div>
         <div class="dc-f"><button class="dc-c" data-tf>${TFS[tfI][0]}${caret}</button>
@@ -64,6 +65,8 @@ export function mount(root) {
     return tokenChange(t, Math.min(tfSecs(), t.candles.length));
   }
   function rowsFor() {
+    // Semua token simulasi berasal dari Solana; chain lain belum punya token.
+    if (!chainHasTokens(chain)) return [];
     const ql = q.toLowerCase();
     const match = (t) => !ql || (t.sym + ' ' + t.name).toLowerCase().includes(ql);
     if (tab === 'watch') {
@@ -78,7 +81,8 @@ export function mount(root) {
     const rows = rowsFor();
     const o = tab === 'watch' ? { liq: true, price: showPrice, secs: tfSecs(), edit } : {};
     if (rows.length) { list.innerHTML = rows.slice(0, 40).map((t, i) => discoverRow(t, i, o)).join(''); return; }
-    const hint = tab === 'watch' && !q && !pads.length ? '<p class="dc-hint">Tap the star on a token page to add it here.</p>' : '';
+    const hint = !chainHasTokens(chain) ? `<p class="dc-hint">${chainById(chain).name} has no tokens in this simulation yet. The market runs on Solana only.</p>`
+      : tab === 'watch' && !q && !pads.length ? '<p class="dc-hint">Tap the star on a token page to add it here.</p>' : '';
     list.innerHTML = emptyState('No Data') + hint;
   }
   const updBal = () => { $('#bal').textContent = fmtUsd(portfolio().total * SOL_USD()); };
@@ -97,7 +101,7 @@ export function mount(root) {
     if (e.target.closest('[data-edit]')) { edit = !edit; chrome(); draw(); return; }
     if (e.target.closest('[data-px]')) { showPrice = !showPrice; chrome(); draw(); return; }
     if (e.target.closest('[data-bell]')) { showToast('No new notifications'); return; }
-    if (e.target.closest('[data-chain]')) return selectSheet('Chain', ['Solana'], 'Solana', () => {});
+    if (e.target.closest('[data-chain]')) return chainSheet(chain, (v) => { chain = v; chrome(); draw(); });
     if (e.target.closest('[data-tf]')) return selectSheet('Timeframe', TFS.map((x) => x[0]), TFS[tfI][0], (v) => { tfI = TFS.findIndex((x) => x[0] === v); chrome(); draw(); });
     if (e.target.closest('[data-sort]')) {
       return selectSheet('Sort by', SORTS, SORTS[sortI], (v) => {
