@@ -3,6 +3,7 @@ import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD } f
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView } from '../chains.js';
+import { moveFundsSheet } from '../movefunds.js';
 
 // Mode PnL (Unrealized / Total Return) disimpan supaya tetap sama setelah refresh.
 const MODE_KEY = 'rift.pnlMode';
@@ -41,7 +42,7 @@ export function mount(root) {
     <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-assets>${I.wallet}<span id="wc">1/1</span>${TRI}</button></div>
     <div class="big"><span id="tot"></span><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
     <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
-    <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-add aria-label="Add funds">${I.plus}</button><button class="ib" data-more aria-label="More">${I.more}</button></div></div>
+    <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-add aria-label="Add funds">${I.plus}</button><button class="ib" data-more aria-label="Move funds">${I.more}</button></div></div>
     <div class="tabs pft" id="tt" style="padding-top:0"><button data-t="positions">Positions</button><button data-t="trades">Trades</button><button data-t="order">Order</button><button data-t="callouts">Callouts</button></div>
     <div id="sub" class="pfsub"></div><div id="sum"></div><div id="list"></div>`;
   const $ = (s) => root.querySelector(s);
@@ -175,7 +176,7 @@ export function mount(root) {
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) { location.hash = '#/performance'; return; }
     if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers', 'Biggest'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first (follows Unrealized / Total Return)', 'Lowest PnL first (follows Unrealized / Total Return)', 'Largest position value first']);
-    if (e.target.closest('[data-more]')) return selectSheet('More', ['Bank account', 'Reset account', 'Cancel'], '', (v) => { if (v === 'Bank account') location.hash = '#/bank'; if (v === 'Reset account') location.hash = '#/settings'; });
+    if (e.target.closest('[data-more]')) return moveFundsSheet();
   });
   head(); sub(); body();
   return { tick: () => { head(); if (tab === 'positions' && ps === 'open') body(); }, state: () => { head(); sub(); body(); } };
