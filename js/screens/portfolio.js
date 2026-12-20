@@ -10,6 +10,26 @@ function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /*
 let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false;
 const SOLC = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pfsol" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#pfsol)" d="M6 16h13l-2 2.500H4zM6 5.500h13l-2 2.500H4zM6 10.700h13l-2 2.500H4z"/></svg>';
 const TRI = '<i class="tri"></i>';
+
+// ---------- Hitungan PnL ----------
+// Unrealized   = nilai sekarang - modal yang masih tertanam (hanya posisi terbuka).
+// Total Return = Unrealized + Realized (hasil jual sebagian/seluruhnya) untuk token yang sama.
+//                Persennya dihitung dari TOTAL modal yang pernah dipakai di token itu
+//                (modal tersisa + modal bagian yang sudah dijual), bukan dari modal tersisa saja.
+const sg = (v) => (v >= 0 ? '+' : '-') + fmtUsd(Math.abs(v) * SOL_USD());
+const sumBy = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
+function soldMap() {
+  const m = {};
+  S.trades.forEach((t) => { if (t.side === 'sell') m[t.tokenId] = (m[t.tokenId] || 0) + (t.cost || 0); });
+  return m;
+}
+function calc(id, sm) {
+  const p = S.positions[id], live = p.qty > 0;
+  const value = live ? posValue(id) : 0, open = live ? p.costSol : 0;
+  const un = value - open, realized = p.realized || 0, invested = open + (sm[id] || 0);
+  return { live, value, open, un, realized, invested, total: un + realized };
+}
+
 export function mount(root) {
   root.innerHTML = `
     <div class="pf-top"${S.banner ? ` style="background-image:url('${S.banner}')"` : ''}><button class="ib" data-go="#/settings">${I.hex}</button><span class="sp"></span><button class="ib" data-tab="trades">${I.clock}</button><button class="ib" data-shr>${I.share}</button><button class="ib" data-go="#/rewards">${I.gift}</button></div>
@@ -19,10 +39,10 @@ export function mount(root) {
     <div class="pf-m" id="meta"></div>
     <div class="pf-sel"><button data-assets>${SOLC}Solana${TRI}</button><button data-assets>${I.wallet}<span id="wc">1/1</span>${TRI}</button></div>
     <div class="big"><span id="tot"></span><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
-    <div id="dl" class="dl"></div>
+    <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
     <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-add aria-label="Add funds">${I.plus}</button><button class="ib" data-more aria-label="More">${I.more}</button></div></div>
     <div class="tabs pft" id="tt" style="padding-top:0"><button data-t="positions">Positions</button><button data-t="trades">Trades</button><button data-t="order">Order</button><button data-t="callouts">Callouts</button></div>
-    <div id="sub" class="pfsub"></div><div id="list"></div>`;
+    <div id="sub" class="pfsub"></div><div id="sum"></div><div id="list"></div>`;
   const $ = (s) => root.querySelector(s);
   function head() {
     const p = portfolio(), ms = myStats(), usd = p.total * SOL_USD();
@@ -30,8 +50,10 @@ export function mount(root) {
     const avg = held.length ? held.reduce((a, t) => a + t.held, 0) / held.length : 0;
     $('#meta').innerHTML = `<span>${I.clock}${fmtAge(avg)} avg.hold</span><span>${I.hex}${ms.trades} trades</span><span>${I.cal}joined ${new Date(S.createdAt).getFullYear()}/${String(new Date(S.createdAt).getMonth() + 1).padStart(2, '0')}</span>`;
     $('#tot').textContent = fmtUsd(usd);
+    // Selisih akun = nilai total - modal bersih (modal awal +/- pemindahan lewat Bank), jadi pemindahan bukan profit.
     const base = S.startBalance * SOL_USD(), d = Math.abs(usd - base) < 0.005 ? 0 : usd - base;
-    $('#dl').innerHTML = `<span style="color:${d >= 0 ? 'var(--up)' : 'var(--dn)'}">${d >= 0 ? '+' : '-'}${fmtUsd(Math.abs(d))}</span>`;
+    const pct = base > 0 ? (d / base) * 100 : 0;
+    $('#dl').innerHTML = `<span style="color:${d >= 0 ? 'var(--up)' : 'var(--dn)'}">${d >= 0 ? '+' : '-'}${fmtUsd(Math.abs(d))}</span> <span class="mut" style="font-size:12px;margin-left:4px">${base > 0 ? fmtPct(pct) + ' · ' : ''}details ›</span>`;
     $('#bp').innerHTML = fmtSolSub(S.balance) + ' SOL';
   }
   function sub() {
@@ -41,27 +63,55 @@ export function mount(root) {
     const metric = ps !== 'open' ? `<span class="chip on">Realized</span>` : `<button class="chip on" data-sort aria-label="Switch PnL metric">${pnlMode === 'total' ? 'Total Return' : 'Unrealized'}${swap}</button>`;
     el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on" data-sortr>${sortBy}${TRI}</button><button class="ib flt ${hideSmall ? 'act' : ''}" data-hide aria-label="Hide small positions">${I.listfilter}</button></div>` : '';
   }
+  // Ringkasan di atas daftar posisi: berubah mengikuti mode (Unrealized / Total Return) dan tab (Open / Closed).
+  function summary(all, c) {
+    const live = all.filter((id) => c[id].live);
+    const box = (label, pnl, pct, l, r) => `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:10px 16px 12px;border-bottom:1px solid rgba(255,255,255,.08)">
+      <div><div class="mut" style="font-size:12px">${label}</div><div style="margin-top:2px"><b class="${cls(pnl)}" style="font-size:20px">${sg(pnl)}</b> <span class="${cls(pnl)}" style="font-size:13px">${pct == null ? '' : fmtPct(pct)}</span></div><div class="mut" style="font-size:12px;margin-top:2px">${l}</div></div>
+      <div class="mut" style="text-align:right;font-size:12px;line-height:1.5">${r}</div></div>`;
+    if (ps === 'closed') {
+      const cl = all.filter((id) => !c[id].live && c[id].realized !== 0);
+      if (!cl.length) return '';
+      const re = sumBy(cl, (id) => c[id].realized), inv = sumBy(cl, (id) => c[id].invested);
+      const w = cl.filter((id) => c[id].realized > 0).length;
+      return box('Realized PnL (closed)', re, inv ? (re / inv) * 100 : null, `${w} win · ${cl.length - w} loss`, `Invested ${fmtUsd(inv * SOL_USD())}`);
+    }
+    if (!live.length) return '';
+    const up = live.filter((id) => c[id].un >= 0).length, cnt = `${up} up · ${live.length - up} down`;
+    if (pnlMode === 'total') {
+      // Total Return mencakup semua token yang pernah dibeli, termasuk yang sudah ditutup.
+      const pnl = sumBy(all, (id) => c[id].total), inv = sumBy(all, (id) => c[id].invested);
+      const un = sumBy(live, (id) => c[id].un), re = sumBy(all, (id) => c[id].realized);
+      return box('Total Return (all positions)', pnl, inv ? (pnl / inv) * 100 : null, `Realized ${sg(re)} · Unrealized ${sg(un)}`, `Invested ${fmtUsd(inv * SOL_USD())}<br>${cnt}`);
+    }
+    const un = sumBy(live, (id) => c[id].un), cost = sumBy(live, (id) => c[id].open), val = sumBy(live, (id) => c[id].value);
+    return box('Unrealized PnL (open)', un, cost ? (un / cost) * 100 : null, cnt, `Value ${fmtUsd(val * SOL_USD())}<br>Cost ${fmtUsd(cost * SOL_USD())}`);
+  }
   function body() {
-    const list = $('#list');
+    const list = $('#list'), sumEl = $('#sum');
+    if (tab !== 'positions') sumEl.innerHTML = '';
     if (tab === 'positions') {
-      let ids = Object.keys(S.positions).filter((id) => (ps === 'open' ? S.positions[id].qty > 0 : S.positions[id].qty <= 0 && S.positions[id].realized !== 0));
-      if (hideSmall && ps === 'open') ids = ids.filter((id) => posValue(id) * SOL_USD() >= 1);
-      // Total Return = unrealized + realized dari penjualan sebagian; modalnya = sisa modal + modal bagian yang sudah dijual
-      const sold = (id) => S.trades.reduce((x, t) => (t.tokenId === id && t.side === 'sell' ? x + (t.cost || 0) : x), 0);
+      const sm = soldMap(), all = Object.keys(S.positions), c = {};
+      all.forEach((id) => { c[id] = calc(id, sm); });
+      sumEl.innerHTML = summary(all, c);
+      let ids = all.filter((id) => (ps === 'open' ? c[id].live : !c[id].live && c[id].realized !== 0));
+      if (hideSmall && ps === 'open') ids = ids.filter((id) => c[id].value * SOL_USD() >= 1);
       const m = {};
       ids.forEach((id) => {
-        const p = S.positions[id];
-        if (ps === 'closed') { m[id] = { pnl: p.realized, pct: null }; return; }
-        const un = posValue(id) - p.costSol;
-        if (pnlMode === 'total') { const base = p.costSol + sold(id), pnl = un + p.realized; m[id] = { pnl, pct: base ? (pnl / base) * 100 : 0 }; }
-        else m[id] = { pnl: un, pct: p.costSol ? (un / p.costSol) * 100 : 0 };
+        const x = c[id];
+        if (ps === 'closed') m[id] = { pnl: x.realized, pct: x.invested ? (x.realized / x.invested) * 100 : null };
+        else if (pnlMode === 'total') m[id] = { pnl: x.total, pct: x.invested ? (x.total / x.invested) * 100 : 0 };
+        else m[id] = { pnl: x.un, pct: x.open ? (x.un / x.open) * 100 : 0 };
       });
-      ids.sort(sortBy === 'Gainers' ? (a, b) => m[b].pnl - m[a].pnl : sortBy === 'Losers' ? (a, b) => m[a].pnl - m[b].pnl : (a, b) => (S.positions[b].firstBuy || 0) - (S.positions[a].firstBuy || 0));
+      ids.sort(sortBy === 'Gainers' ? (a, b) => m[b].pnl - m[a].pnl
+        : sortBy === 'Losers' ? (a, b) => m[a].pnl - m[b].pnl
+        : sortBy === 'Biggest' ? (a, b) => c[b].value - c[a].value
+        : (a, b) => (S.positions[b].firstBuy || 0) - (S.positions[a].firstBuy || 0));
       list.innerHTML = ids.length ? ids.map((id) => {
-        const p = S.positions[id], t = tokens.get(id), v = ps === 'open' ? posValue(id) : 0, { pnl, pct } = m[id];
-        const real = ps === 'open' && pnlMode === 'total' && p.realized ? `<div class="${cls(p.realized)}" style="font-size:12px">Realized ${p.realized >= 0 ? '+' : '-'}${fmtUsd(Math.abs(p.realized) * SOL_USD())}</div>` : '';
-        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${fmtUsd(p.costSol * SOL_USD())} · ${fmtUsd(v * SOL_USD())}` : 'Closed'}</div>${real}</div>
-          <div class="r"><b class="${cls(pnl)}">${pnl >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pnl) * SOL_USD())}</b>${ps === 'open' ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span><br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
+        const p = S.positions[id], t = tokens.get(id), x = c[id], { pnl, pct } = m[id];
+        const real = ps === 'open' && pnlMode === 'total' && x.realized ? `<div class="${cls(x.realized)}" style="font-size:12px">Realized ${sg(x.realized)}</div>` : '';
+        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${fmtUsd(x.open * SOL_USD())} · ${fmtUsd(x.value * SOL_USD())}` : `Closed · Invested ${fmtUsd(x.invested * SOL_USD())}`}</div>${real}</div>
+          <div class="r"><b class="${cls(pnl)}">${sg(pnl)}</b>${pct != null ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span>` : ''}${ps === 'open' ? `<br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
       }).join('') : emptyState('No Holdings', emptyWalletIllo);
     } else if (tab === 'trades') {
       list.innerHTML = S.trades.length ? S.trades.slice(0, 80).map((t) => `<div class="pos-row" ${t.tokenId && tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="m"><b>${esc(t.sym)} <span class="${t.side === 'buy' ? 'up' : 'dn'}" style="font-size:13px">${t.side.toUpperCase()}</span></b><div>${fmtAge(Date.now() - t.ts)} ago · MC ${fmtUsd(t.mc)}</div></div>
@@ -71,6 +121,21 @@ export function mount(root) {
       list.innerHTML = (os.length ? os.map((o) => `<div class="pos-row"><div class="m"><b>${esc(o.sym)} <span class="tag">${o.type === 'buy' ? 'Buy dip' : o.type === 'tp' ? 'Take profit' : 'Stop loss'}</span></b><div>Trigger MC ${fmtUsd(o.trigMc)} · ${o.type === 'buy' ? o.sol + ' SOL' : o.pct + '%'}</div></div><button class="btn sm" data-cancel="${o.id}">Cancel</button></div>`).join('') : '') +
         (S.alerts.length ? `<div class="sec-t" style="padding:0 16px;font-size:16px">Alerts</div>` + S.alerts.map((a) => `<div class="pos-row"><div class="m"><b>${esc(a.sym)} <span class="tag">${a.rule.replace('_', ' ')}</span></b><div>Target ${a.rule.startsWith('mc') ? fmtUsd(a.target) : '$' + a.target} ${a.fired ? '· fired' : ''}</div></div></div>`).join('') : '') || emptyState();
     } else list.innerHTML = emptyState();
+  }
+  // Rincian PnL akun: Total PnL = Realized + Unrealized + biaya/lainnya.
+  function pnlSheet() {
+    const p = portfolio(), equity = p.total, net = S.startBalance, total = equity - net;
+    const re = S.realized, un = p.unrealized, other = total - re - un;
+    const row = (label, note, v, strong) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span><span${strong ? ' style="font-weight:700"' : ''}>${label}</span><div class="mut" style="font-size:12px">${note}</div></span><b class="${cls(v)}"${strong ? ' style="font-size:17px"' : ''}>${sg(v)}</b></div>`;
+    const plain = (label, note, v) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span>${label}<div class="mut" style="font-size:12px">${note}</div></span><b>${fmtUsd(v * SOL_USD())}</b></div>`;
+    openSheet(`<div class="sh-t">PnL breakdown</div>
+      ${plain('Total assets', 'Buying power + nilai posisi terbuka', equity)}
+      ${plain('Net capital', 'Modal awal +/- pemindahan Bank (bukan profit)', net)}
+      ${row('Total PnL', net > 0 ? fmtPct((total / net) * 100) + ' dari modal bersih' : 'Belum ada modal', total, true)}
+      ${row('Realized', 'Hasil dari penjualan yang sudah selesai', re)}
+      ${row('Unrealized', 'Belum dijual, naik turun mengikuti harga', un)}
+      ${Math.abs(other) * SOL_USD() >= 0.005 ? row('Fees & other', 'Fee/tip saat beli, biaya launch, creator rewards', other) : ''}
+      <p class="mut" style="margin:12px 0 0;font-size:12px;line-height:1.45">Angka per posisi bisa berbeda dari Total PnL akun karena profit dari token lain bisa dipakai lagi untuk membeli token ini.</p>`);
   }
   function shareCard() {
     const ms = myStats(), p = portfolio(), pl = p.total - S.startBalance;
@@ -116,10 +181,11 @@ export function mount(root) {
     if (e.target.closest('[data-add]')) { location.hash = '#/bank'; return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-assets]')) return assetsSheet();
+    if (e.target.closest('[data-pnl]')) return pnlSheet();
     if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; saveMode(pnlMode); sub(); body(); return; }
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) return calSheet();
-    if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first', 'Lowest PnL first']);
+    if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers', 'Biggest'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first (follows Unrealized / Total Return)', 'Lowest PnL first (follows Unrealized / Total Return)', 'Largest position value first']);
     if (e.target.closest('[data-more]')) return selectSheet('More', ['Bank account', 'Reset account', 'Cancel'], '', (v) => { if (v === 'Bank account') location.hash = '#/bank'; if (v === 'Reset account') location.hash = '#/settings'; });
   });
   head(); sub(); body();
