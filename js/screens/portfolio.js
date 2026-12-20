@@ -146,24 +146,6 @@ export function mount(root) {
       sh.querySelector('#cp').onclick = () => { const txt = `RIFT Trade Simulation - ${S.handle}: ${pl >= 0 ? '+' : ''}${pl.toFixed(3)} SOL (${S.startBalance > 0 ? ((pl / S.startBalance) * 100).toFixed(1) : '0.0'}%), ${ms.trades} trades, win ${ms.winRate.toFixed(0)}%`; try { navigator.clipboard.writeText(txt); } catch (e) { /* abaikan */ } closeSheet(); showToast('Summary copied'); };
     });
   }
-  function calSheet() {
-    const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0);
-    const sh = openSheet('<div class="sh-t">PnL Calendar</div><div id="pcal"></div>');
-    const box = sh.querySelector('#pcal');
-    function draw() {
-      const y = m.getFullYear(), mo = m.getMonth(), lead = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate();
-      const by = {}; let tot = 0;
-      S.trades.forEach((t) => { if (t.pnl == null) return; const d = new Date(t.ts); if (d.getFullYear() === y && d.getMonth() === mo) { by[d.getDate()] = (by[d.getDate()] || 0) + t.pnl; tot += t.pnl; } });
-      const usd = (v) => (v >= 0 ? '+' : '-') + fmtUsd(Math.abs(v) * SOL_USD());
-      let cells = '<i></i>'.repeat(lead);
-      for (let d = 1; d <= days; d++) { const v = by[d]; cells += `<div class="cd ${v == null ? '' : v >= 0 ? 'up' : 'dn'}"><span>${d}</span>${v == null ? '' : `<b>${usd(v)}</b>`}</div>`; }
-      box.innerHTML = `<div class="pcal-h"><button class="ib" data-m="-1" aria-label="Previous month" style="transform:rotate(180deg)">${I.chevR}</button><b>${m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b><button class="ib" data-m="1" aria-label="Next month">${I.chevR}</button></div>
-        <div class="pcal-t">Realized PnL <b class="${cls(tot)}">${usd(tot)}</b></div>
-        <div class="pcal-g pcal-w">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span>${x}</span>`).join('')}</div><div class="pcal-g">${cells}</div>`;
-    }
-    box.addEventListener('click', (e) => { const n = e.target.closest('[data-m]'); if (n) { m.setMonth(m.getMonth() + Number(n.dataset.m)); draw(); } });
-    draw();
-  }
   function assetsSheet() {
     const p = portfolio(), usd = p.total * SOL_USD();
     const sh = openSheet(`<div class="sh-t">View Assets</div>
@@ -184,7 +166,7 @@ export function mount(root) {
     if (e.target.closest('[data-pnl]')) return pnlSheet();
     if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; saveMode(pnlMode); sub(); body(); return; }
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
-    if (e.target.closest('[data-cal]')) return calSheet();
+    if (e.target.closest('[data-cal]')) { location.hash = '#/performance'; return; }
     if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers', 'Biggest'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first (follows Unrealized / Total Return)', 'Lowest PnL first (follows Unrealized / Total Return)', 'Largest position value first']);
     if (e.target.closest('[data-more]')) return selectSheet('More', ['Bank account', 'Reset account', 'Cancel'], '', (v) => { if (v === 'Bank account') location.hash = '#/bank'; if (v === 'Reset account') location.hash = '#/settings'; });
   });
