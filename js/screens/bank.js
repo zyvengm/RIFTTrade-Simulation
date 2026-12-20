@@ -6,7 +6,7 @@ import { esc } from '../util.js';
 
 const fmtUsd = (n) => '$' + (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtSol = (n) => (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const usdOf = (sol) => fmtUsd(sol * SOL_USD());
+const bpUsd = () => S.balance * SOL_USD();
 const ic = (d, w = 1.9) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const B = {
   down: ic('<path d="M12 5v14M6 13l6 6 6-6"/>'), up: ic('<path d="M12 19V5M6 11l6-6 6 6"/>'),
@@ -26,7 +26,7 @@ const hm = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute
 const maskEmail = (m) => m.replace(/^(.).*(@.*)$/, (_, a, d) => a + '•••' + d);
 const TX = {
   withdraw: { t: () => 'To bank', s: () => 'From Buying Power', ic: B.down, k: 'in' },
-  fund: { t: () => 'To Buying Power', s: () => 'From bank', ic: I.swap, k: 'mv' },
+  fund: { t: () => 'To Buying Power', s: (t) => (t.sol ? '≈ ' + fmtSol(t.sol) + ' SOL' : 'From bank'), ic: I.swap, k: 'mv' },
   send: { t: (t) => 'Sent to @' + esc(t.to), s: (t) => (t.note ? esc(t.note) : 'Transfer'), ic: B.send, k: 'out' },
 };
 
@@ -61,7 +61,7 @@ export function mount(root) {
     root.innerHTML = `${head('Open account', undefined, `<button class="ib" data-prev aria-label="Back">${I.back}</button>`)}
       <form class="bk-form" id="rf" novalidate>
         <div class="bk-hero"><div class="bk-lg"><img src="${LOGO}" alt=""></div><h2>${step === 1 ? 'Create your RIFT Bank account' : 'Secure it with a PIN'}</h2>
-          <p>${step === 1 ? 'Your vault for SOL: keep profits safe or send them to other traders. No real money, ever.' : 'You will enter this 6-digit PIN for every move of funds.'}</p>
+          <p>${step === 1 ? 'Your vault for profits: keep them safe or send them to other traders. No real money, ever.' : 'You will enter this 6-digit PIN for every move of funds.'}</p>
           <div class="bk-steps"><i class="on"></i><i class="${step === 2 ? 'on' : ''}"></i><span>Step ${step} of 2</span></div></div>
         <div class="bk-pane" ${step === 1 ? '' : 'hidden'}>
           <label>Full name</label><div class="field"><input id="nm" autocomplete="name" maxlength="40" placeholder="Your name"></div>
@@ -113,16 +113,16 @@ export function mount(root) {
 
   // ---------- Utama ----------
   function drawMain() {
-    const b = S.bank, P = b.profile, bp = S.balance;
+    const b = S.bank, P = b.profile, bp = S.balance, bu = bpUsd();
     const a = String(b.acct), num = hidden ? '••• ••• ' + a.slice(6) : `${a.slice(0, 3)} ${a.slice(3, 6)} ${a.slice(6)}`;
     const mask = (v, d) => (hidden ? d : v);
-    const list = b.txs.filter((t) => flt === 'all' || (flt === 'in' ? t.sol > 0 : t.sol < 0));
+    const list = b.txs.filter((t) => flt === 'all' || (flt === 'in' ? t.usd > 0 : t.usd < 0));
     let last = '';
     const rows = list.map((t) => {
       const m = TX[t.type] || TX.withdraw, g = dayLabel(t.ts), head = g !== last ? `<div class="bk-day">${g}</div>` : ''; last = g;
       const icon = t.type === 'send' ? avatar({ handle: t.to, hue: t.hue ?? 280 }, 'round s') : `<span class="bk-ic ${m.k}">${m.ic}</span>`;
       return `${head}<div class="bk-tx"><div class="bk-ti">${icon}</div><div class="bk-tm"><b>${m.t(t)}</b><small>${m.s(t)} · ${hm(t.ts)}</small></div>
-        <div class="bk-ta"><b class="${t.sol > 0 ? 'up' : ''}">${t.sol > 0 ? '+' : '−'}${fmtSol(Math.abs(t.sol))} SOL</b><small>≈ ${fmtUsd(t.usd)}</small></div></div>`;
+        <div class="bk-ta"><b class="${t.usd > 0 ? 'up' : ''}">${t.usd > 0 ? '+' : '−'}${fmtUsd(Math.abs(t.usd))}</b></div></div>`;
     }).join('');
     const src = solSource();
     root.innerHTML = `${head('Bank', `<button class="bk-lockb" data-lock aria-label="Lock bank">${B.lock}Lock</button>`)}
@@ -130,11 +130,10 @@ export function mount(root) {
         <div class="bk-top"><div class="bk-brand"><img class="bk-logo" src="${LOGO}" alt=""><b>RIFT Bank</b></div><span class="bk-badge">VIRTUAL</span></div>
         <div class="bk-mid"><div class="bk-chip"></div><span class="bk-nfc">${B.wave}</span></div>
         <div class="bk-lbl">Bank balance</div>
-        <div class="bk-balrow"><div class="bk-bal" id="bal">${mask(fmtSol(b.sol) + '<em>SOL</em>', '••••<em>SOL</em>')}</div><button class="bk-eyeb" data-hide aria-label="${hidden ? 'Show' : 'Hide'} balance">${hidden ? B.eyeOff : B.eye}</button></div>
-        <div class="bk-usd">${mask('≈ ' + usdOf(b.sol), '≈ $••••')}</div>
-        <div class="bk-bot"><div><small>Account</small><span>${num}</span></div><div class="r"><small>Holder</small><span>${esc(P.name.toUpperCase())}</span></div><button class="ib" data-copy aria-label="Copy account number">${I.copy}</button></div></div>
-      <div class="bk-tiles"><div><small>Buying Power</small><b>${mask(fmtSol(bp) + ' SOL', '•••• SOL')}</b><span>${mask(usdOf(bp), '$••••')}</span></div><div><small>Total funds</small><b>${mask(fmtSol(bp + b.sol) + ' SOL', '•••• SOL')}</b><span>${mask(usdOf(bp + b.sol), '$••••')}</span></div></div>
-      <div class="bk-px"><i class="${src}"></i>1 SOL = ${fmtUsd(SOL_USD())} <span>${src === 'live' ? 'live price' : src === 'cached' ? 'last known price' : 'backup price'}</span></div>
+        <div class="bk-balrow"><div class="bk-bal" id="bal">${mask(fmtUsd(b.usd), '$••••••')}</div><button class="bk-eyeb" data-hide aria-label="${hidden ? 'Show' : 'Hide'} balance">${hidden ? B.eyeOff : B.eye}</button></div>
+        <div class="bk-bot" style="margin-top:12px"><div><small>Account</small><span>${num}</span></div><div class="r"><small>Holder</small><span>${esc(P.name.toUpperCase())}</span></div><button class="ib" data-copy aria-label="Copy account number">${I.copy}</button></div></div>
+      <div class="bk-tiles"><div><small>Buying Power</small><b>${mask(fmtUsd(bu), '$••••')}</b><span>${mask(fmtSol(bp) + ' SOL', '•••• SOL')}</span></div><div><small>Total funds</small><b>${mask(fmtUsd(bu + b.usd), '$••••')}</b><span>Bank + trading</span></div></div>
+      <div class="bk-px"><i class="${src}"></i>1 SOL = ${fmtUsd(SOL_USD())} <span>${src === 'live' ? 'live price' : src === 'cached' ? 'last known price' : 'backup price'}</span></div>${src === 'live' ? '' : '<div class="bk-warn">Live SOL price is unavailable, so moving funds between Bank and Buying Power is paused. Reload when online.</div>'}
       <div class="bk-acts">
         <button data-act="withdraw" class="pri"><i>${B.down}</i>To bank</button>
         <button data-act="fund"><i>${I.swap}</i>To trading</button>
@@ -146,20 +145,20 @@ export function mount(root) {
   }
 
   // ---------- Sheet jumlah ----------
-  function amountSheet({ title, icon, desc, avail, cta, extra = '', run }) {
+  function amountSheet({ title, icon, desc, avail, cta, extra = '', hint, run }) {
     const chips = [25, 50, 100].map((p) => `<button data-p="${p}">${p === 100 ? 'Max' : p + '%'}</button>`).join('');
     const sh = openSheet(`<div class="bk-sh"><span class="bk-shi">${icon}</span><div class="sh-t" style="margin:0">${title}</div></div><p class="mut" style="margin:6px 0 10px;line-height:1.45;font-size:13px">${desc}</p>${extra}
-      <div class="bk-amt"><input id="am" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" aria-label="Amount in SOL"><span>SOL</span></div>
+      <div class="bk-amt"><span>$</span><input id="am" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-label="Amount in USD"></div>
       <div class="bk-hint" id="hint"></div>
       <div class="qa">${chips}</div>
       ${pinBox('pin', 'Enter PIN to confirm')}
       <div class="bk-er" id="er" role="alert"></div><button class="btn w" id="go">${cta}</button>`);
     wire(sh);
     const am = sh.querySelector('#am');
-    am.addEventListener('input', () => { const v = parseFloat(am.value) || 0; sh.querySelector('#hint').textContent = v ? '≈ ' + usdOf(v) : ''; });
+    am.addEventListener('input', () => { const v = parseFloat(am.value) || 0; sh.querySelector('#hint').textContent = hint && v ? hint(v) : ''; });
     sh.addEventListener('click', (e) => {
       const p = e.target.closest('[data-p]'); if (!p) return;
-      am.value = String(Math.floor(avail * (+p.dataset.p / 100) * 1e6) / 1e6);
+      am.value = (Math.floor(avail * (+p.dataset.p / 100) * 100) / 100).toFixed(2);
       am.dispatchEvent(new Event('input')); sh.querySelectorAll('.qa button').forEach((x) => x.classList.toggle('on', x === p));
     });
     sh.querySelector('#go').onclick = async () => {
@@ -183,12 +182,13 @@ export function mount(root) {
     };
   }
   function act(a) {
+    const px = SOL_USD();
     if (a === 'fund') {
-      amountSheet({ title: 'Move to Buying Power', icon: I.swap, desc: `Bank balance: ${fmtSol(S.bank.sol)} SOL (${usdOf(S.bank.sol)}).`, avail: S.bank.sol, cta: 'Move to trading', run: (v) => bankFund(v) });
+      amountSheet({ title: 'Move to Buying Power', icon: I.swap, desc: `Bank balance: ${fmtUsd(S.bank.usd)}. Converted to SOL at $${px.toFixed(2)}.`, avail: S.bank.usd, cta: 'Move to trading', hint: (v) => `You get ≈ ${fmtSol(v / px)} SOL`, run: (v) => bankFund(v) });
     } else if (a === 'withdraw') {
-      amountSheet({ title: 'Move to bank', icon: B.down, desc: `Buying Power: ${fmtSol(S.balance)} SOL (${usdOf(S.balance)}). Keep part of your funds safe from trading.`, avail: S.balance, cta: 'Move to bank', run: (v) => bankWithdraw(v) });
+      amountSheet({ title: 'Move to bank', icon: B.down, desc: `Buying Power: ${fmtUsd(bpUsd())}. Keep part of your funds safe from trading.`, avail: bpUsd(), cta: 'Move to bank', hint: (v) => `Uses ≈ ${fmtSol(v / px)} SOL`, run: (v) => bankWithdraw(v) });
     } else if (a === 'send') {
-      amountSheet({ title: 'Send to a user', icon: B.send, desc: `Bank balance: ${fmtSol(S.bank.sol)} SOL (${usdOf(S.bank.sol)}). Pick a trader or type a handle.`, avail: S.bank.sol, cta: 'Send',
+      amountSheet({ title: 'Send to a user', icon: B.send, desc: `Bank balance: ${fmtUsd(S.bank.usd)}. Pick a trader or type a handle.`, avail: S.bank.usd, cta: 'Send',
         extra: `<div class="field"><span>@</span><input id="to" list="hl" placeholder="handle" autocapitalize="off" autocomplete="off"><datalist id="hl">${bots.map((b) => `<option value="${esc(b.handle)}">`).join('')}</datalist></div>
           <div class="field"><input id="nt" maxlength="60" placeholder="Note (optional)"></div>`,
         run: (v, sh) => bankSend(sh.querySelector('#to').value, v, sh.querySelector('#nt').value) });

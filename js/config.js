@@ -9,5 +9,5 @@ export const CONFIG = {
   maxTokens: 90,
   bondMc: 69000,          // MC migrasi ke DEX (USD)
   almostBondMc: 45000,
-  version: 3,
+  version: 4,
 };

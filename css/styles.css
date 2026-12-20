@@ -496,3 +496,8 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .bk-amt span { font-size: 22px; } .bk-amt input { width: 150px; text-align: right; }
 .bk-amt { gap: 8px; }
 .bk-ta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+
+/* ---- Bank: USD ---- */
+.bk-amt span { font-size: 34px; } .bk-amt input { width: 190px; text-align: left; }
+.bk-bal { margin-bottom: 4px; }
+.bk-warn { margin: 8px 16px 0; padding: 10px 12px; border-radius: 12px; background: #f5a52416; color: #f5c46b; font-size: 12.5px; line-height: 1.4; }
