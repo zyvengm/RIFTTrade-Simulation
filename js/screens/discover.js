@@ -1,28 +1,113 @@
 // S1 Discover: Watchlist / Hot Searches / Trending (tata letak mengikuti referensi).
-import { S, listTokens } from '../engine.js';
-import { I, userAvatar, discoverRow, emptyState } from '../ui.js';
-import { esc } from '../util.js';
+// Atas: avatar + search + gift + bell, saldo + tombol Bank, banner carousel.
+// Watchlist: chip chain, All / Default, edit; chip timeframe, sort, filter; kolom Age/Liq, Vol/TXs, MC/1h%.
+import { S, listTokens, portfolio, SOL_USD, tokenChange, toggleWatch } from '../engine.js';
+import { I, LOGO, userAvatar, emptyState, selectSheet, showToast } from '../ui.js';
+import { filterSheet } from '../sheets.js';
+import { fmtUsd } from '../util.js';
+import { discoverRow } from './discover-row.js';
 
-let tab = 'hot', q = '';
+const TFS = [['1m', 60], ['5m', 300], ['1h', 3600]];
+const SORTS = ['Time Saved', 'Age', 'Market Cap', 'Volume', 'Change'];
+const SLIDES = [
+  ['Your 2026 Recap is here', 'Replay your year in trades', '#/performance'],
+  ['Daily rewards', 'Spin the wheel and claim credits', '#/rewards'],
+  ['Start cooking', 'Launch your own simulated coin', '#/cooking'],
+  ['Move your funds', 'Bank and Buying Power', '#/bank'],
+];
+const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="dc-ar"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+const caret = I.chevD;
+
+// state layar (bertahan selama sesi)
+let tab = 'watch', q = '', grp = 'all', tfI = 2, sortI = 0, desc = true, showPrice = false, pads = [], edit = false;
+
 export function mount(root) {
   root.innerHTML = `
-    <div class="hd"><button data-go="#/portfolio">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round s')}</button>
-      <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker" value="${esc(q)}"></div>
-      <button class="ib" data-go="#/rewards">${I.gift}</button></div>
-    <div class="tabs" id="tt" style="padding-top:4px"><button data-t="watch">Watchlist</button><button data-t="hot">Hot Searches</button><button data-t="trending">Trending</button></div>
-    <div class="dh" style="padding-top:14px"><span>Age / Hype</span><span>1h Vol / TXs</span><span>MC / 1h%</span></div>
+    <div class="hd"><button data-go="#/portfolio" aria-label="Profile">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round s')}</button>
+      <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker" value="" autocomplete="off"></div>
+      <button class="ib" data-go="#/rewards" aria-label="Rewards">${I.gift}</button>
+      <button class="ib" data-bell aria-label="Notifications">${I.bell}</button></div>
+    <div class="dc-bal"><b id="bal"></b><button class="dc-dep" data-go="#/bank">Bank</button></div>
+    <div class="dc-ban"><div class="dc-sl" id="sl">${SLIDES.map(([t, s, go]) => `<div class="dc-s" data-go="${go}" role="button"><div><b>${t}</b><span>${s}</span></div><img src="${LOGO}" alt=""></div>`).join('')}</div>
+      <div class="dc-dots" id="dots">${SLIDES.map(() => '<i></i>').join('')}</div></div>
+    <div class="tabs dc-t" id="tt"><button data-t="watch">Watchlist</button><button data-t="hot">Hot Searches</button><button data-t="trending">Trending</button></div>
+    <div id="fl"></div>
+    <div class="dh" id="dh"></div>
     <div id="list"></div>`;
-  const list = root.querySelector('#list');
+  const $ = (s) => root.querySelector(s);
+  const list = $('#list'), input = $('#q');
+  input.value = q;
+
+  const tfSecs = () => TFS[tfI][1];
+
+  function chrome() {
+    const fl = $('#fl'), dh = $('#dh');
+    if (tab === 'watch') {
+      fl.innerHTML = `<div class="dc-f"><button class="dc-c" data-chain aria-label="Chain"><span class="cdot">${I.sol.replace('<svg', '<svg width="12" height="12"')}</span>${caret}</button><i class="dc-vl"></i>
+          <button class="dc-c ${grp === 'all' ? 'on' : ''}" data-g="all">All</button><button class="dc-c ${grp === 'default' ? 'on' : ''}" data-g="default">Default</button>
+          <button class="dc-c ic ${edit ? 'on' : ''}" data-edit aria-label="Edit watchlist">${I.pen}</button></div>
+        <div class="dc-f"><button class="dc-c" data-tf>${TFS[tfI][0]}${caret}</button>
+          <button class="dc-c" data-sort>${ARROW.replace('class="dc-ar"', `class="dc-ar ${desc ? '' : 'up'}"`)}${SORTS[sortI]} sort${caret}</button>
+          <button class="dc-c ic r ${pads.length ? 'on' : ''}" data-filter aria-label="Filter">${I.filter}</button></div>`;
+      dh.innerHTML = `<span>Age <i>/</i> Liq</span><span>Vol <i>/</i> TXs</span><span><button data-px>${showPrice ? 'Price' : 'MC'} ${I.swap}</button> <i>/</i> ${TFS[tfI][0]}%</span>`;
+    } else {
+      fl.innerHTML = '';
+      dh.innerHTML = '<span>Age / Hype</span><span>1h Vol / TXs</span><span>MC / 1h%</span>';
+    }
+  }
+
+  function sortVal(t) {
+    if (sortI === 0) return S.watch.indexOf(t.id);
+    if (sortI === 1) return Date.now() - t.born;
+    if (sortI === 2) return t.mc;
+    if (sortI === 3) return t.vol;
+    return tokenChange(t, Math.min(tfSecs(), t.candles.length));
+  }
+  function rowsFor() {
+    const ql = q.toLowerCase();
+    const match = (t) => !ql || (t.sym + ' ' + t.name).toLowerCase().includes(ql);
+    if (tab === 'watch') {
+      const r = listTokens((t) => S.watch.includes(t.id) && match(t) && (!pads.length || pads.includes(t.launchpad)));
+      return r.sort((a, b) => (sortVal(b) - sortVal(a)) * (desc ? 1 : -1));
+    }
+    const score = tab === 'hot' ? (t) => t.txs + t.holders * 2 : (t) => t.vol;
+    return listTokens((t) => !t.rugged && match(t)).sort((a, b) => score(b) - score(a));
+  }
   function draw() {
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    let rows = listTokens((t) => !t.rugged && (!q || (t.sym + ' ' + t.name).toLowerCase().includes(q.toLowerCase())));
-    if (tab === 'watch') rows = listTokens((t) => S.watch.includes(t.id));
-    const score = tab === 'hot' ? (t) => t.txs + t.holders * 2 : (t) => t.vol;
-    rows.sort((a, b) => score(b) - score(a));
-    list.innerHTML = rows.length ? rows.slice(0, 40).map(discoverRow).join('') : emptyState(tab === 'watch' ? 'Your watchlist is empty. Tap the star on a token page.' : 'No Data');
+    const rows = rowsFor();
+    const o = tab === 'watch' ? { liq: true, price: showPrice, secs: tfSecs(), edit } : {};
+    if (rows.length) { list.innerHTML = rows.slice(0, 40).map((t, i) => discoverRow(t, i, o)).join(''); return; }
+    const hint = tab === 'watch' && !q && !pads.length ? '<p class="dc-hint">Tap the star on a token page to add it here.</p>' : '';
+    list.innerHTML = emptyState('No Data') + hint;
   }
-  root.querySelector('#q').addEventListener('input', (e) => { q = e.target.value; draw(); });
-  root.addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; draw(); } });
-  draw();
-  return { tick: () => { if (document.activeElement !== root.querySelector('#q')) draw(); }, state: draw };
+  const updBal = () => { $('#bal').textContent = fmtUsd(portfolio().total * SOL_USD()); };
+
+  // carousel: titik mengikuti posisi geser
+  const sl = $('#sl'), dots = root.querySelectorAll('#dots i');
+  const setDot = () => { const n = Math.round(sl.scrollLeft / Math.max(1, sl.clientWidth)); dots.forEach((d, i) => d.classList.toggle('on', i === n)); };
+  sl.addEventListener('scroll', setDot, { passive: true });
+  setDot();
+
+  input.addEventListener('input', (e) => { q = e.target.value; draw(); });
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; edit = false; chrome(); draw(); return; }
+    const rm = e.target.closest('[data-unwatch]'); if (rm) { e.stopPropagation(); toggleWatch(rm.dataset.unwatch); return; }
+    const g = e.target.closest('[data-g]'); if (g) { grp = g.dataset.g; chrome(); draw(); return; }
+    if (e.target.closest('[data-edit]')) { edit = !edit; chrome(); draw(); return; }
+    if (e.target.closest('[data-px]')) { showPrice = !showPrice; chrome(); draw(); return; }
+    if (e.target.closest('[data-bell]')) { showToast('No new notifications'); return; }
+    if (e.target.closest('[data-chain]')) return selectSheet('Chain', ['Solana'], 'Solana', () => {});
+    if (e.target.closest('[data-tf]')) return selectSheet('Timeframe', TFS.map((x) => x[0]), TFS[tfI][0], (v) => { tfI = TFS.findIndex((x) => x[0] === v); chrome(); draw(); });
+    if (e.target.closest('[data-sort]')) {
+      return selectSheet('Sort by', SORTS, SORTS[sortI], (v) => {
+        const i = SORTS.indexOf(v);
+        if (i === sortI) desc = !desc; else { sortI = i; desc = true; }
+        chrome(); draw();
+      }, SORTS.map((_, i) => (i === sortI ? (desc ? 'Descending. Tap again to reverse' : 'Ascending. Tap again to reverse') : '')));
+    }
+    if (e.target.closest('[data-filter]')) return filterSheet({ launchpads: pads }, (v) => { pads = v; chrome(); draw(); });
+  });
+  chrome(); draw(); updBal();
+  return { tick: () => { updBal(); if (document.activeElement !== input) draw(); }, state: () => { updBal(); draw(); } };
 }
