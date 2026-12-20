@@ -1,8 +1,8 @@
-// Konfigurasi RIFT. Semua data game disimpan lokal di browser.
-// Isi dua nilai Supabase di bawah HANYA bila ingin leaderboard global (lihat replica/schema.sql).
+// Konfigurasi RIFT. Bila dua nilai Supabase terisi, akun, saldo, posisi dan riwayat trade disimpan di server (js/cloud.js).
+// Kosongkan keduanya untuk mode lokal murni. supabaseAnonKey adalah kunci PUBLIK (publishable); jangan pernah menaruh service_role key di sini.
 export const CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://qotuwxrwdnrebzhbrwud.supabase.co',
+  supabaseAnonKey: 'sb_publishable_WbqiSoje-mEAAdTLN3g1kQ_Qv7O0hKf',
   solUsd: 150,            // harga cadangan bila harga asli gagal diambil (USD)
   startBalance: 5,        // modal awal (SOL). Tidak ada cara menambah saldo
   tickMs: 1000,           // kecepatan simulasi

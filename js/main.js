@@ -16,15 +16,17 @@ import * as admin from './screens/admin.js';
 import { loadSolPrice } from './price.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
+import * as login from './screens/login.js';
+import * as cloud from './cloud.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance, admin };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance, admin, login };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
 let cur = null, curName = '';
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance', 'admin'].includes(active);
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance', 'admin', 'login'].includes(active);
   nav.style.display = hide ? 'none' : 'flex';
   document.getElementById('view').classList.toggle('nonav', hide);
   nav.innerHTML = TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('');
@@ -32,6 +34,7 @@ function buildNav(active) {
 function route() {
   const [, name = 'trenches', ...rest] = (location.hash || '#/trenches').split('/');
   const key = routes[name] ? name : 'trenches';
+  if (cloud.needsLogin() && key !== 'login') { location.hash = '#/login'; return; } // akun cloud wajib login (atau pilih main offline)
   if (cur && cur.destroy) cur.destroy();
   view.innerHTML = ''; window.scrollTo(0, 0);
   const el = document.createElement('div'); // container baru per layar supaya listener lama ikut hilang
@@ -63,6 +66,8 @@ E.subscribe((type, data) => {
 
 const px = await loadSolPrice(CONFIG.solUsd); // harga SOL asli, dipakai sepanjang sesi
 E.setSolUsd(px.price, px.src);
+await cloud.init(); // pulihkan sesi Supabase dan tarik saldo/posisi dari server (bila dikonfigurasi)
+cloud.start();
 E.start();
 route();
 setTimeout(() => { const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 450); }, 700);

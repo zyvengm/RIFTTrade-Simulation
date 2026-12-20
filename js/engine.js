@@ -8,6 +8,10 @@ const SOL = () => solUsd;
 // Harga SOL di-set sekali saat boot (harga asli), konstan sepanjang sesi supaya nilai posisi tidak melompat.
 export function setSolUsd(p, src) { if (p > 1 && p < 100000) { solUsd = p; solSrc = src || 'live'; } }
 export const solSource = () => solSrc;
+// Saat akun cloud aktif, saldo & posisi dikelola server. Fitur yang hanya mengubah saldo secara lokal dimatikan.
+let cloudLock = () => false;
+export const setCloudLock = (fn) => { cloudLock = fn; };
+const lockedErr = () => ({ ok: false, err: 'Not available on cloud accounts yet' });
 
 // ---------- Nama token ----------
 const A = ['Pepe', 'Doge', 'Moon', 'Rift', 'Void', 'Neon', 'Ghost', 'Pixel', 'Turbo', 'Chad', 'Wojak', 'Shiba', 'Nova', 'Cyber', 'Bonk', 'Frog', 'Cat', 'Gigachad', 'Sigma', 'Rekt', 'Based', 'Degen', 'Lunar', 'Purple', 'Shadow', 'Crown', 'King', 'Quantum', 'Zen', 'Blaze', 'Mega', 'Tiny', 'Wizard', 'Alpha', 'Meme', 'Hyper', 'Cosmic', 'Retro', 'Lord', 'Baby'];
@@ -347,6 +351,7 @@ export function toggleCopy(botId, sol = 0.05) {
 }
 
 export function launchToken({ name, sym, devBuy, platform }) {
+  if (cloudLock()) return lockedErr();
   const cost = 0.02 + devBuy;
   if (!name || !sym) return { ok: false, err: 'Name and ticker are required' };
   if (cost > S.balance) return { ok: false, err: 'Insufficient balance' };
@@ -382,6 +387,7 @@ function bankDone(msg) { authTok = 0; save(); emit('state'); toast(msg, 'ok'); r
 const fx = (n) => '$' + n.toFixed(2);
 // Bank -> Buying Power (USD -> SOL). Dihitung sebagai modal, bukan profit.
 export function bankFund(amount) {
+  if (cloudLock()) return lockedErr();
   const gate = bankGate() || convGate(); if (gate) return gate;
   const usd = cents(amount);
   if (!(usd >= 1)) return { ok: false, err: 'Minimum is $1' };
@@ -393,6 +399,7 @@ export function bankFund(amount) {
 }
 // Buying Power -> Bank (SOL -> USD).
 export function bankWithdraw(amount) {
+  if (cloudLock()) return lockedErr();
   const gate = bankGate() || convGate(); if (gate) return gate;
   const usd = cents(amount);
   if (!(usd >= 1)) return { ok: false, err: 'Minimum is $1' };
@@ -431,6 +438,7 @@ export function spin() {
   S.credits += prize; save(); emit('state'); return prize;
 }
 export function claimCreator() {
+  if (cloudLock()) return 0;
   const v = S.creatorRewards; if (v <= 0) return 0;
   S.balance += v; S.creatorRewards = 0; save(); emit('state'); return v;
 }

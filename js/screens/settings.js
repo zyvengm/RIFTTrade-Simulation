@@ -1,5 +1,6 @@
 // S11 Settings: menu utama + Notification Settings + Preferences + Wallet + Security.
 import { S, save, resetAccount, portfolio, SOL_USD } from '../engine.js';
+import * as cloud from '../cloud.js';
 import { I, LOGO, userAvatar, openSheet, closeSheet, showToast } from '../ui.js';
 import { presetSheet } from '../sheets.js';
 import { esc, fmtSol, fmtUsd, shortAddr, hashStr } from '../util.js';
@@ -27,7 +28,12 @@ export function mount(root) {
     } else if (page === 'pref') {
       root.innerHTML = `${hdr('Preferences', true)}<div class="sg">${tog('quickButton', 'Quick buy button', 'Show the quick buy button on token cards', 'settings')}${tog('sound', 'Sound effects', 'Play a sound on fills and alerts', 'settings')}</div>`;
     } else if (page === 'sec') {
-      root.innerHTML = `${hdr('Security', true)}<div class="sg"><div class="card" style="margin:12px 0"><b>Simulation account</b><div class="mut" style="margin-top:6px;line-height:1.4">There are no real funds, keys or passwords in RIFT. Your progress lives in this browser only.</div></div>
+      const u = cloud.getUser();
+      root.innerHTML = u
+        ? `${hdr('Security', true)}<div class="sg"><div class="card" style="margin:12px 0"><b>Cloud account</b><div class="mut" style="margin-top:6px;line-height:1.4">${esc(u.email || '')}<br>Balance, positions and trades are saved on the server. Reset is not available for cloud accounts.</div></div>
+        <button class="mi" data-signout>${I.lock}<span class="g">Sign out</span>${ch}</button></div>`
+        : `${hdr('Security', true)}<div class="sg"><div class="card" style="margin:12px 0"><b>Simulation account</b><div class="mut" style="margin-top:6px;line-height:1.4">There are no real funds, keys or passwords in RIFT. Your progress lives in this browser only.</div></div>
+        ${cloud.enabled() ? `<button class="mi" data-go="#/login">${I.lock}<span class="g">Sign in to cloud account</span>${ch}</button>` : ''}
         <button class="mi" data-reset style="color:var(--dn)">${I.ban}<span class="g">Reset account</span>${ch}</button></div>`;
     }
   };
@@ -42,6 +48,7 @@ export function mount(root) {
     if (e.target.closest('[data-bl]')) return openSheet(`<div class="sh-t">Blacklist</div><div class="mut" style="padding:20px 0 30px;text-align:center">No blocked tokens or traders.</div>`);
     if (e.target.closest('[data-help]')) return openSheet(`<div class="sh-t">Help &amp; Support</div><p class="mut" style="line-height:1.5">RIFT is a trading simulation. Buy tokens in Trenches or Discover, watch the chart, then sell. Tokens with high dev holding or top-10 concentration rug more often. Reset anytime from Security.</p>`);
     if (e.target.closest('[data-about]')) return openSheet(`<div style="text-align:center"><img src="${LOGO}" width="96" style="image-rendering:pixelated" alt=""><div class="sh-t" style="justify-content:center">RIFT Trade Simulation</div><p class="mut" style="line-height:1.5">A memecoin trading game. Every price, token and trader is generated. Balances are virtual. Not financial advice.</p></div>`);
+    if (e.target.closest('[data-signout]')) { cloud.signOut().then(() => { location.hash = '#/login'; }); return; }
     if (e.target.closest('[data-reset]')) {
       const sh = openSheet(`<div class="sh-t">Reset account?</div><p class="mut">Balance, positions, trades and rewards go back to the start.</p><div class="row2"><button class="btn" data-close>Cancel</button><button class="btn sell" id="ok">Reset</button></div>`);
       sh.querySelector('#ok').onclick = () => { resetAccount(); closeSheet(); showToast('Account reset'); page = 'main'; draw(); };
