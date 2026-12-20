@@ -227,6 +227,7 @@ function awardVolume(usd) {
 }
 
 export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
+  if (S.banned) return { ok: false, err: 'Account suspended by admin' };
   const t = tokens.get(tokenId);
   const p = S.presets[presetIdx] || S.presets[0];
   if (!t) return { ok: false, err: 'Token not found' };
@@ -251,6 +252,7 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
 }
 
 export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
+  if (S.banned) return { ok: false, err: 'Account suspended by admin' };
   const t = tokens.get(tokenId);
   const pos = S.positions[tokenId];
   const p = S.presets[presetIdx] || S.presets[0];
@@ -370,6 +372,7 @@ function bankTx(type, usd, extra) {
 let authTok = 0;
 export function bankAuthorize() { authTok = Date.now() + 30000; }
 function bankGate() {
+  if (S.banned) return { ok: false, err: 'Account suspended by admin' };
   if (!S.bank.profile) return { ok: false, err: 'Create your bank account first' };
   if (authTok < Date.now()) return { ok: false, err: 'PIN required' };
   return null;

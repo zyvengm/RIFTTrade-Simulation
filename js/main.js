@@ -12,18 +12,19 @@ import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
 import * as bank from './screens/bank.js';
 import * as performance from './screens/performance.js';
+import * as admin from './screens/admin.js';
 import { loadSolPrice } from './price.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance, admin };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
 let cur = null, curName = '';
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance'].includes(active);
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance', 'admin'].includes(active);
   nav.style.display = hide ? 'none' : 'flex';
   document.getElementById('view').classList.toggle('nonav', hide);
   nav.innerHTML = TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('');

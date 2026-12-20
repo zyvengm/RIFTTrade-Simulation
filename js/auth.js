@@ -5,6 +5,7 @@ import { S, save } from './engine.js';
 const enc = new TextEncoder();
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const verifySecret = (secret, rec) => same(secret, rec);
 export const hasCrypto = () => !!(globalThis.crypto && crypto.subtle);
 const ITER = 150000;
 
