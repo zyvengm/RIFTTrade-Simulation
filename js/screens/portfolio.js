@@ -2,13 +2,14 @@
 import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD } from '../engine.js';
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
+import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView } from '../chains.js';
 
 // Mode PnL (Unrealized / Total Return) disimpan supaya tetap sama setelah refresh.
 const MODE_KEY = 'rift.pnlMode';
 function loadMode() { try { return localStorage.getItem(MODE_KEY) === 'total' ? 'total' : 'unrealized'; } catch (e) { return 'unrealized'; } }
 function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* abaikan */ } }
-let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false;
-const SOLC = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pfsol" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#pfsol)" d="M6 16h13l-2 2.500H4zM6 5.500h13l-2 2.500H4zM6 10.700h13l-2 2.500H4z"/></svg>';
+// view = pilihan di sheet View Assets: 'total' | 'public' | id chain. Aset hanya ada di Solana, chain lain kosong.
+let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false, view = loadAssetView();
 const TRI = '<i class="tri"></i>';
 
 // ---------- Hitungan PnL ----------
@@ -37,7 +38,7 @@ export function mount(root) {
     <div class="pf-n" data-go="#/profile" role="button"><h2>${esc(S.displayName || S.handle)}</h2><div class="hdl">@${esc(S.handle)}</div>${S.bio ? `<p class="pf-bio">${esc(S.bio)}</p>` : ''}</div>
     <div class="pf-f"><span><b>${S.follow.length}</b> Following</span><span><b>0</b> Followers</span></div>
     <div class="pf-m" id="meta"></div>
-    <div class="pf-sel"><button data-assets>${SOLC}Solana${TRI}</button><button data-assets>${I.wallet}<span id="wc">1/1</span>${TRI}</button></div>
+    <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-assets>${I.wallet}<span id="wc">1/1</span>${TRI}</button></div>
     <div class="big"><span id="tot"></span><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
     <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
     <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-add aria-label="Add funds">${I.plus}</button><button class="ib" data-more aria-label="More">${I.more}</button></div></div>
@@ -45,16 +46,19 @@ export function mount(root) {
     <div id="sub" class="pfsub"></div><div id="sum"></div><div id="list"></div>`;
   const $ = (s) => root.querySelector(s);
   function head() {
-    const p = portfolio(), ms = myStats(), usd = p.total * SOL_USD();
+    const p = portfolio(), ms = myStats(), usd = p.total * SOL_USD(), inScope = assetViewHasTokens(view), chip = assetViewChip(view);
     const held = S.trades.filter((t) => t.held != null);
     const avg = held.length ? held.reduce((a, t) => a + t.held, 0) / held.length : 0;
     $('#meta').innerHTML = `<span>${I.clock}${fmtAge(avg)} avg.hold</span><span>${I.hex}${ms.trades} trades</span><span>${I.cal}joined ${new Date(S.createdAt).getFullYear()}/${String(new Date(S.createdAt).getMonth() + 1).padStart(2, '0')}</span>`;
-    $('#tot').textContent = fmtUsd(usd);
+    $('#chb').innerHTML = `${chip.icon}${esc(chip.name)}${TRI}`;
+    $('#tot').textContent = fmtUsd(inScope ? usd : 0);
     // Selisih akun = nilai total - modal bersih (modal awal +/- pemindahan lewat Bank), jadi pemindahan bukan profit.
     const base = S.startBalance * SOL_USD(), d = Math.abs(usd - base) < 0.005 ? 0 : usd - base;
     const pct = base > 0 ? (d / base) * 100 : 0;
-    $('#dl').innerHTML = `<span style="color:${d >= 0 ? 'var(--up)' : 'var(--dn)'}">${d >= 0 ? '+' : '-'}${fmtUsd(Math.abs(d))}</span> <span class="mut" style="font-size:12px;margin-left:4px">${base > 0 ? fmtPct(pct) + ' · ' : ''}details ›</span>`;
-    $('#bp').innerHTML = fmtSolSub(S.balance) + ' SOL';
+    $('#dl').innerHTML = inScope
+      ? `<span style="color:${d >= 0 ? 'var(--up)' : 'var(--dn)'}">${d >= 0 ? '+' : '-'}${fmtUsd(Math.abs(d))}</span> <span class="mut" style="font-size:12px;margin-left:4px">${base > 0 ? fmtPct(pct) + ' · ' : ''}details ›</span>`
+      : '<span class="mut">+$0.00</span>';
+    $('#bp').innerHTML = inScope ? fmtSolSub(S.balance) + ' SOL' : '0';
   }
   function sub() {
     const el = $('#sub');
@@ -89,6 +93,12 @@ export function mount(root) {
   }
   function body() {
     const list = $('#list'), sumEl = $('#sum');
+    // Chain selain Solana belum punya aset: tampilkan kosong.
+    if (!assetViewHasTokens(view)) {
+      sumEl.innerHTML = '';
+      list.innerHTML = tab === 'positions' ? emptyState('No Holdings', emptyWalletIllo) : emptyState();
+      return;
+    }
     if (tab !== 'positions') sumEl.innerHTML = '';
     if (tab === 'positions') {
       const sm = soldMap(), all = Object.keys(S.positions), c = {};
@@ -146,13 +156,10 @@ export function mount(root) {
       sh.querySelector('#cp').onclick = () => { const txt = `RIFT Trade Simulation - ${S.handle}: ${pl >= 0 ? '+' : ''}${pl.toFixed(3)} SOL (${S.startBalance > 0 ? ((pl / S.startBalance) * 100).toFixed(1) : '0.0'}%), ${ms.trades} trades, win ${ms.winRate.toFixed(0)}%`; try { navigator.clipboard.writeText(txt); } catch (e) { /* abaikan */ } closeSheet(); showToast('Summary copied'); };
     });
   }
+  // Sheet View Assets (Total Assets, Public Wallets, semua chain): pilihan mengubah total, saldo, dan daftar posisi.
   function assetsSheet() {
-    const p = portfolio(), usd = p.total * SOL_USD();
-    const sh = openSheet(`<div class="sh-t">View Assets</div>
-      <div class="opt on"><span>Total Assets<small>Everything you hold</small></span><span class="inl">${fmtUsd(usd)} <i class="radio"></i></span></div>
-      <div class="opt"><span>Public Wallets<small>Assets the public can see</small></span><span class="inl mut">${fmtUsd(usd)} <i class="radio"></i></span></div>
-      <div class="opt"><span class="l"><span class="cdot" style="width:40px;height:40px">${I.sol.replace('<svg', '<svg width="20" height="20"')}</span><span>Solana<small>${Object.keys(S.positions).filter((i) => S.positions[i].qty > 0).length} positions</small></span></span><span class="inl mut">${fmtUsd(usd)} <i class="radio"></i></span></div>`);
-    sh.addEventListener('click', (e) => { if (e.target.closest('.opt')) closeSheet(); });
+    const usd = portfolio().total * SOL_USD();
+    viewAssetsSheet(view, usd, (v) => { view = v; saveAssetView(v); head(); sub(); body(); });
   }
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; sub(); body(); return; }
@@ -163,7 +170,7 @@ export function mount(root) {
     if (e.target.closest('[data-add]')) { location.hash = '#/bank'; return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-assets]')) return assetsSheet();
-    if (e.target.closest('[data-pnl]')) return pnlSheet();
+    if (e.target.closest('[data-pnl]')) { if (assetViewHasTokens(view)) pnlSheet(); return; }
     if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; saveMode(pnlMode); sub(); body(); return; }
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) { location.hash = '#/performance'; return; }
