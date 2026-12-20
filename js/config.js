@@ -3,11 +3,11 @@
 export const CONFIG = {
   supabaseUrl: '',
   supabaseAnonKey: '',
-  solUsd: 150,            // harga SOL virtual (USD)
-  startBalance: 0,        // saldo awal (SOL). Isi lewat tombol + di Portfolio (faucet virtual)
+  solUsd: 150,            // harga cadangan bila harga asli gagal diambil (USD)
+  startBalance: 5,        // modal awal (SOL). Tidak ada cara menambah saldo
   tickMs: 1000,           // kecepatan simulasi
   maxTokens: 90,
   bondMc: 69000,          // MC migrasi ke DEX (USD)
   almostBondMc: 45000,
-  version: 2,
+  version: 3,
 };

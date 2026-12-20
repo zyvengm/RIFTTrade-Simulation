@@ -484,3 +484,15 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .bk-m button { font-size: 13px; }
 .bk-card > .bk-glow { position: absolute; }
 .sheet .pinb span { background: #0c0c0c; border-color: #3a3a3a; }
+
+/* ---- Bank: SOL ---- */
+.bk-bal em { font-style: normal; font-size: 17px; font-weight: 700; color: #ddd6fe; margin-left: 6px; }
+.bk-bal { margin-bottom: 2px; } .bk-usd { font-size: 13px; color: #ddd6fe; margin-bottom: 14px; }
+.bk-tiles span { font-size: 12px; color: var(--mut); } .bk-tiles b { font-size: 16px; }
+.bk-px { display: flex; align-items: center; gap: 7px; justify-content: center; margin: 12px 16px 0; font-size: 12.5px; color: #cfcfcf; } .bk-px span { color: var(--mut); }
+.bk-px i { width: 7px; height: 7px; border-radius: 50%; background: #666; } .bk-px i.live { background: var(--up); box-shadow: 0 0 0 3px #3ddc8426; } .bk-px i.cached { background: var(--warn); }
+.bk-acts { grid-template-columns: repeat(3, 1fr); }
+.bk-ta { align-items: flex-end; } .bk-ta small { color: var(--mut); font-size: 12px; }
+.bk-amt span { font-size: 22px; } .bk-amt input { width: 150px; text-align: right; }
+.bk-amt { gap: 8px; }
+.bk-ta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }

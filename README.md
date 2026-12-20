@@ -2,7 +2,7 @@
 
 <img src="assets/logo.png" width="96" alt="RIFT">
 
-Game simulasi trading memecoin dengan tampilan mobile-first: kartu token Trenches, Discover, halaman token dengan chart dan indikator, Portfolio, Traders, Track, dan Settings. Semua saldo, token, harga, dan trader **virtual**.
+Game simulasi trading memecoin dengan tampilan mobile-first: kartu token Trenches, Discover, halaman token dengan chart dan indikator, Portfolio, Traders, Track, dan Settings. Semua saldo, token, dan trader **virtual**. Modal awal pemain 5 SOL (`CONFIG.startBalance`) dan tidak bisa ditambah. Harga SOL diambil dari harga asli saat game dibuka (Coinbase, lalu Kraken/CoinGecko/Binance sebagai cadangan, 150 USD bila semuanya gagal) dan tetap sepanjang sesi.
 Tidak ada dana asli, tidak ada koneksi blockchain.
 
 ## Fitur

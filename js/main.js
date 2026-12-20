@@ -11,6 +11,8 @@ import * as cooking from './screens/cooking.js';
 import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
 import * as bank from './screens/bank.js';
+import { loadSolPrice } from './price.js';
+import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
 
 const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile };
@@ -57,6 +59,8 @@ E.subscribe((type, data) => {
   if (type === 'state' && cur && cur.state) cur.state();
 });
 
+const px = await loadSolPrice(CONFIG.solUsd); // harga SOL asli, dipakai sepanjang sesi
+E.setSolUsd(px.price, px.src);
 E.start();
 route();
 setTimeout(() => { const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 450); }, 700);

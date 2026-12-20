@@ -1,10 +1,12 @@
 // Bank: akun virtual (USD). Registrasi 2 langkah, login, kartu, deposit, pindah ke Buying Power, withdraw, kirim, riwayat.
-import { S, bots, SOL_USD, portfolio, bankDeposit, bankFund, bankWithdraw, bankSend, bankAuthorize, BANK_LIMIT } from '../engine.js';
+import { S, bots, SOL_USD, solSource, bankFund, bankWithdraw, bankSend, bankAuthorize } from '../engine.js';
 import { isRegistered, isUnlocked, register, login, lock, checkPin, changePin, validate } from '../auth.js';
 import { I, LOGO, openSheet, closeSheet, showToast, avatar } from '../ui.js';
 import { esc } from '../util.js';
 
 const fmtUsd = (n) => '$' + (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtSol = (n) => (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const usdOf = (sol) => fmtUsd(sol * SOL_USD());
 const ic = (d, w = 1.9) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const B = {
   down: ic('<path d="M12 5v14M6 13l6 6 6-6"/>'), up: ic('<path d="M12 19V5M6 11l6-6 6 6"/>'),
@@ -23,9 +25,8 @@ const dayLabel = (ts) => {
 const hm = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 const maskEmail = (m) => m.replace(/^(.).*(@.*)$/, (_, a, d) => a + '•••' + d);
 const TX = {
-  deposit: { t: () => 'Deposit', s: (t) => esc(t.method || 'Virtual card'), ic: B.down, k: 'in' },
-  withdraw: { t: () => 'Withdraw', s: () => 'From Buying Power', ic: B.down, k: 'in' },
-  fund: { t: () => 'To Buying Power', s: (t) => (t.sol ? '≈ ' + t.sol.toFixed(3) + ' SOL' : 'Converted to SOL'), ic: I.swap, k: 'mv' },
+  withdraw: { t: () => 'To bank', s: () => 'From Buying Power', ic: B.down, k: 'in' },
+  fund: { t: () => 'To Buying Power', s: () => 'From bank', ic: I.swap, k: 'mv' },
   send: { t: (t) => 'Sent to @' + esc(t.to), s: (t) => (t.note ? esc(t.note) : 'Transfer'), ic: B.send, k: 'out' },
 };
 
@@ -60,7 +61,7 @@ export function mount(root) {
     root.innerHTML = `${head('Open account', undefined, `<button class="ib" data-prev aria-label="Back">${I.back}</button>`)}
       <form class="bk-form" id="rf" novalidate>
         <div class="bk-hero"><div class="bk-lg"><img src="${LOGO}" alt=""></div><h2>${step === 1 ? 'Create your RIFT Bank account' : 'Secure it with a PIN'}</h2>
-          <p>${step === 1 ? 'A virtual account to fund your trading. No real money, ever.' : 'You will enter this 6-digit PIN for every deposit, withdrawal and transfer.'}</p>
+          <p>${step === 1 ? 'Your vault for SOL: keep profits safe or send them to other traders. No real money, ever.' : 'You will enter this 6-digit PIN for every move of funds.'}</p>
           <div class="bk-steps"><i class="on"></i><i class="${step === 2 ? 'on' : ''}"></i><span>Step ${step} of 2</span></div></div>
         <div class="bk-pane" ${step === 1 ? '' : 'hidden'}>
           <label>Full name</label><div class="field"><input id="nm" autocomplete="name" maxlength="40" placeholder="Your name"></div>
@@ -112,52 +113,54 @@ export function mount(root) {
 
   // ---------- Utama ----------
   function drawMain() {
-    const b = S.bank, P = b.profile, bp = portfolio().total * SOL_USD();
+    const b = S.bank, P = b.profile, bp = S.balance;
     const a = String(b.acct), num = hidden ? '••• ••• ' + a.slice(6) : `${a.slice(0, 3)} ${a.slice(3, 6)} ${a.slice(6)}`;
-    const list = b.txs.filter((t) => flt === 'all' || (flt === 'in' ? t.usd > 0 : t.usd < 0));
+    const mask = (v, d) => (hidden ? d : v);
+    const list = b.txs.filter((t) => flt === 'all' || (flt === 'in' ? t.sol > 0 : t.sol < 0));
     let last = '';
     const rows = list.map((t) => {
-      const m = TX[t.type] || TX.deposit, g = dayLabel(t.ts), head = g !== last ? `<div class="bk-day">${g}</div>` : ''; last = g;
+      const m = TX[t.type] || TX.withdraw, g = dayLabel(t.ts), head = g !== last ? `<div class="bk-day">${g}</div>` : ''; last = g;
       const icon = t.type === 'send' ? avatar({ handle: t.to, hue: t.hue ?? 280 }, 'round s') : `<span class="bk-ic ${m.k}">${m.ic}</span>`;
       return `${head}<div class="bk-tx"><div class="bk-ti">${icon}</div><div class="bk-tm"><b>${m.t(t)}</b><small>${m.s(t)} · ${hm(t.ts)}</small></div>
-        <div class="bk-ta"><b class="${t.usd > 0 ? 'up' : ''}">${t.usd > 0 ? '+' : '−'}${fmtUsd(Math.abs(t.usd))}</b></div></div>`;
+        <div class="bk-ta"><b class="${t.sol > 0 ? 'up' : ''}">${t.sol > 0 ? '+' : '−'}${fmtSol(Math.abs(t.sol))} SOL</b><small>≈ ${fmtUsd(t.usd)}</small></div></div>`;
     }).join('');
+    const src = solSource();
     root.innerHTML = `${head('Bank', `<button class="bk-lockb" data-lock aria-label="Lock bank">${B.lock}Lock</button>`)}
       <div class="bk-card"><div class="bk-glow"></div>
         <div class="bk-top"><div class="bk-brand"><img class="bk-logo" src="${LOGO}" alt=""><b>RIFT Bank</b></div><span class="bk-badge">VIRTUAL</span></div>
         <div class="bk-mid"><div class="bk-chip"></div><span class="bk-nfc">${B.wave}</span></div>
-        <div class="bk-lbl">Available balance</div>
-        <div class="bk-balrow"><div class="bk-bal" id="bal">${hidden ? '$••••••' : fmtUsd(b.usd)}</div><button class="bk-eyeb" data-hide aria-label="${hidden ? 'Show' : 'Hide'} balance">${hidden ? B.eyeOff : B.eye}</button></div>
+        <div class="bk-lbl">Bank balance</div>
+        <div class="bk-balrow"><div class="bk-bal" id="bal">${mask(fmtSol(b.sol) + '<em>SOL</em>', '••••<em>SOL</em>')}</div><button class="bk-eyeb" data-hide aria-label="${hidden ? 'Show' : 'Hide'} balance">${hidden ? B.eyeOff : B.eye}</button></div>
+        <div class="bk-usd">${mask('≈ ' + usdOf(b.sol), '≈ $••••')}</div>
         <div class="bk-bot"><div><small>Account</small><span>${num}</span></div><div class="r"><small>Holder</small><span>${esc(P.name.toUpperCase())}</span></div><button class="ib" data-copy aria-label="Copy account number">${I.copy}</button></div></div>
-      <div class="bk-tiles"><div><small>Buying Power</small><b>${hidden ? '$••••' : fmtUsd(bp)}</b></div><div><small>Total funds</small><b>${hidden ? '$••••' : fmtUsd(bp + b.usd)}</b></div></div>
+      <div class="bk-tiles"><div><small>Buying Power</small><b>${mask(fmtSol(bp) + ' SOL', '•••• SOL')}</b><span>${mask(usdOf(bp), '$••••')}</span></div><div><small>Total funds</small><b>${mask(fmtSol(bp + b.sol) + ' SOL', '•••• SOL')}</b><span>${mask(usdOf(bp + b.sol), '$••••')}</span></div></div>
+      <div class="bk-px"><i class="${src}"></i>1 SOL = ${fmtUsd(SOL_USD())} <span>${src === 'live' ? 'live price' : src === 'cached' ? 'last known price' : 'backup price'}</span></div>
       <div class="bk-acts">
-        <button data-act="deposit" class="pri"><i>${I.plus}</i>Deposit</button>
+        <button data-act="withdraw" class="pri"><i>${B.down}</i>To bank</button>
         <button data-act="fund"><i>${I.swap}</i>To trading</button>
-        <button data-act="withdraw"><i>${B.down}</i>Withdraw</button>
         <button data-act="send"><i>${B.send}</i>Send</button></div>
-      <div class="bk-sec">${B.shield}<div><b>PIN protected</b><small>Every deposit and transfer asks for your PIN.</small></div><button data-chpin>${B.key.replace('<svg', '<svg width="15" height="15"')}Change PIN</button></div>
+      <div class="bk-sec">${B.shield}<div><b>PIN protected</b><small>Every transfer asks for your PIN.</small></div><button data-chpin>${B.key.replace('<svg', '<svg width="15" height="15"')}Change PIN</button></div>
       <div class="bk-hrow"><h3>Transactions</h3><div class="bk-f">${[['all', 'All'], ['in', 'In'], ['out', 'Out']].map(([k, l]) => `<button data-f="${k}" class="${flt === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${rows || `<div class="bk-empty"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#3a3a3a" stroke-width="2.500" stroke-linecap="round"><rect x="12" y="8" width="40" height="48" rx="6"/><path d="M22 22h20M22 31h20M22 40h11"/><circle cx="46" cy="46" r="9" fill="#121212" stroke="#8b5cf6"/><path d="M46 42v8M42 46h8" stroke="#8b5cf6"/></svg>
-        <b>${b.txs.length ? 'Nothing in this view' : 'No transactions yet'}</b><span>${b.txs.length ? 'Try another filter.' : 'Make your first deposit to start trading.'}</span>${b.txs.length ? '' : '<button class="btn" data-act="deposit">Deposit now</button>'}</div>`}`;
+        <b>${b.txs.length ? 'Nothing in this view' : 'No transactions yet'}</b><span>${b.txs.length ? 'Try another filter.' : 'Move some SOL from Buying Power to start saving profits here.'}</span></div>`}`;
   }
 
   // ---------- Sheet jumlah ----------
-  function amountSheet({ title, icon, desc, avail, quick, cta, extra = '', hint, run }) {
-    const chips = avail != null ? [25, 50, 100].map((p) => `<button data-p="${p}">${p === 100 ? 'Max' : p + '%'}</button>`).join('') : quick.map((v) => `<button data-v="${v}">$${v.toLocaleString('en-US')}</button>`).join('');
+  function amountSheet({ title, icon, desc, avail, cta, extra = '', run }) {
+    const chips = [25, 50, 100].map((p) => `<button data-p="${p}">${p === 100 ? 'Max' : p + '%'}</button>`).join('');
     const sh = openSheet(`<div class="bk-sh"><span class="bk-shi">${icon}</span><div class="sh-t" style="margin:0">${title}</div></div><p class="mut" style="margin:6px 0 10px;line-height:1.45;font-size:13px">${desc}</p>${extra}
-      <div class="bk-amt"><span>$</span><input id="am" type="number" inputmode="decimal" min="0" placeholder="0.00" aria-label="Amount"></div>
-      <div class="bk-hint" id="hint">${hint ? hint(0) : ''}</div>
+      <div class="bk-amt"><input id="am" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" aria-label="Amount in SOL"><span>SOL</span></div>
+      <div class="bk-hint" id="hint"></div>
       <div class="qa">${chips}</div>
       ${pinBox('pin', 'Enter PIN to confirm')}
       <div class="bk-er" id="er" role="alert"></div><button class="btn w" id="go">${cta}</button>`);
     wire(sh);
     const am = sh.querySelector('#am');
-    am.addEventListener('input', () => { if (hint) sh.querySelector('#hint').textContent = hint(parseFloat(am.value) || 0); });
+    am.addEventListener('input', () => { const v = parseFloat(am.value) || 0; sh.querySelector('#hint').textContent = v ? '≈ ' + usdOf(v) : ''; });
     sh.addEventListener('click', (e) => {
-      const v = e.target.closest('[data-v]'), p = e.target.closest('[data-p]');
-      if (v) am.value = v.dataset.v;
-      if (p) am.value = (Math.floor(avail * (+p.dataset.p / 100) * 100) / 100).toFixed(2);
-      if (v || p) { am.dispatchEvent(new Event('input')); sh.querySelectorAll('.qa button').forEach((x) => x.classList.toggle('on', x === (v || p))); }
+      const p = e.target.closest('[data-p]'); if (!p) return;
+      am.value = String(Math.floor(avail * (+p.dataset.p / 100) * 1e6) / 1e6);
+      am.dispatchEvent(new Event('input')); sh.querySelectorAll('.qa button').forEach((x) => x.classList.toggle('on', x === p));
     });
     sh.querySelector('#go').onclick = async () => {
       const btn = sh.querySelector('#go'), er = sh.querySelector('#er'); btn.disabled = true; er.textContent = '';
@@ -179,20 +182,13 @@ export function mount(root) {
       if (r.ok) { closeSheet(); showToast('PIN updated', 'ok'); } else { sh.querySelector('#er').textContent = r.err; btn.disabled = false; }
     };
   }
-  const METHODS = ['Virtual card', 'Bank transfer', 'E-wallet'];
   function act(a) {
-    const bp = portfolio().total * SOL_USD(), sol = SOL_USD();
-    if (a === 'deposit') {
-      let m = METHODS[0];
-      const sh = amountSheet({ title: 'Deposit', icon: B.down, desc: `Add virtual funds. Up to ${fmtUsd(BANK_LIMIT.deposit)} per deposit, ${fmtUsd(BANK_LIMIT.daily)} per day.`, quick: [100, 500, 1000, 5000], cta: 'Deposit',
-        extra: `<div class="qa bk-m">${METHODS.map((x, i) => `<button data-m="${x}" class="${i ? '' : 'on'}">${x}</button>`).join('')}</div>`, run: (v) => bankDeposit(v, m) });
-      sh.addEventListener('click', (e) => { const x = e.target.closest('[data-m]'); if (x) { m = x.dataset.m; sh.querySelectorAll('[data-m]').forEach((y) => y.classList.toggle('on', y === x)); } });
-    } else if (a === 'fund') {
-      amountSheet({ title: 'Move to Buying Power', icon: I.swap, desc: `Bank balance: ${fmtUsd(S.bank.usd)}. Converted to SOL at $${sol}.`, avail: S.bank.usd, cta: 'Move funds', hint: (v) => (v ? `You get ≈ ${(v / sol).toFixed(3)} SOL` : ''), run: (v) => bankFund(v) });
+    if (a === 'fund') {
+      amountSheet({ title: 'Move to Buying Power', icon: I.swap, desc: `Bank balance: ${fmtSol(S.bank.sol)} SOL (${usdOf(S.bank.sol)}).`, avail: S.bank.sol, cta: 'Move to trading', run: (v) => bankFund(v) });
     } else if (a === 'withdraw') {
-      amountSheet({ title: 'Withdraw to bank', icon: B.down, desc: `Buying Power: ${fmtUsd(bp)}. Moves SOL back into your bank balance.`, avail: bp, cta: 'Withdraw', hint: (v) => (v ? `Uses ≈ ${(v / sol).toFixed(3)} SOL` : ''), run: (v) => bankWithdraw(v) });
+      amountSheet({ title: 'Move to bank', icon: B.down, desc: `Buying Power: ${fmtSol(S.balance)} SOL (${usdOf(S.balance)}). Keep part of your funds safe from trading.`, avail: S.balance, cta: 'Move to bank', run: (v) => bankWithdraw(v) });
     } else if (a === 'send') {
-      amountSheet({ title: 'Send to a user', icon: B.send, desc: `Bank balance: ${fmtUsd(S.bank.usd)}. Pick a trader or type a handle.`, avail: S.bank.usd, cta: 'Send',
+      amountSheet({ title: 'Send to a user', icon: B.send, desc: `Bank balance: ${fmtSol(S.bank.sol)} SOL (${usdOf(S.bank.sol)}). Pick a trader or type a handle.`, avail: S.bank.sol, cta: 'Send',
         extra: `<div class="field"><span>@</span><input id="to" list="hl" placeholder="handle" autocapitalize="off" autocomplete="off"><datalist id="hl">${bots.map((b) => `<option value="${esc(b.handle)}">`).join('')}</datalist></div>
           <div class="field"><input id="nt" maxlength="60" placeholder="Note (optional)"></div>`,
         run: (v, sh) => bankSend(sh.querySelector('#to').value, v, sh.querySelector('#nt').value) });

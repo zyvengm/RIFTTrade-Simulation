@@ -1,5 +1,5 @@
 // S5 Portfolio: banner, profil, Total Assets + grafik, Buying Power, tab Positions/Trades/Order/Callouts.
-import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, deposit, SOL_USD } from '../engine.js';
+import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD } from '../engine.js';
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 
@@ -76,7 +76,7 @@ export function mount(root) {
     const ms = myStats(), p = portfolio(), pl = p.total - S.startBalance;
     openSheet(`<div style="border-radius:18px;padding:18px;position:relative;overflow:hidden;background:radial-gradient(circle at 85% 0,#6d28d9,#0a0612 70%);border:1px solid #3b2a63"><img src="${LOGO}" style="position:absolute;right:14px;top:14px;width:64px;image-rendering:pixelated" alt="">
       <div class="mut">${esc(S.handle)} · RIFT</div><div style="font-size:42px;font-weight:800;margin:8px 0;color:${pl >= 0 ? 'var(--up)' : 'var(--dn)'}">${pl >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pl) * SOL_USD())}</div>
-      <div class="mut">${S.startBalance > 0 ? fmtPct((pl / S.startBalance) * 100) + ' total return' : 'No deposits yet'} · ${ms.trades} trades · win ${ms.winRate.toFixed(0)}%</div><div class="mut" style="margin-top:14px;font-size:12px">Simulation only. Not real money.</div></div>
+      <div class="mut">${S.startBalance > 0 ? fmtPct((pl / S.startBalance) * 100) + ' total return' : 'No capital'} · ${ms.trades} trades · win ${ms.winRate.toFixed(0)}%</div><div class="mut" style="margin-top:14px;font-size:12px">Simulation only. Not real money.</div></div>
       <div class="row2"><button class="btn w" id="cp">Copy summary</button></div>`, (sh) => {
       sh.querySelector('#cp').onclick = () => { const txt = `RIFT Trade Simulation - ${S.handle}: ${pl >= 0 ? '+' : ''}${pl.toFixed(3)} SOL (${S.startBalance > 0 ? ((pl / S.startBalance) * 100).toFixed(1) : '0.0'}%), ${ms.trades} trades, win ${ms.winRate.toFixed(0)}%`; try { navigator.clipboard.writeText(txt); } catch (e) { /* abaikan */ } closeSheet(); showToast('Summary copied'); };
     });
@@ -98,14 +98,6 @@ export function mount(root) {
     }
     box.addEventListener('click', (e) => { const n = e.target.closest('[data-m]'); if (n) { m.setMonth(m.getMonth() + Number(n.dataset.m)); draw(); } });
     draw();
-  }
-  function addSheet() {
-    let amt = 10;
-    const sh = openSheet(`<div class="sh-t">Add virtual SOL</div><p class="mut" style="margin:0 0 14px;line-height:1.45">RIFT is a simulation. Top up with virtual SOL to start trading. No real funds are involved.</p>
-      <div class="qa">${[1, 5, 10, 50].map((v) => `<button data-v="${v}" class="${v === amt ? 'on' : ''}">${v}</button>`).join('')}</div>
-      <div class="field"><input id="dv" type="number" inputmode="decimal" min="0" value="${amt}"><span>SOL</span></div><button class="btn w" id="go">Add funds</button>`);
-    sh.addEventListener('click', (e) => { const v = e.target.closest('[data-v]'); if (v) { sh.querySelector('#dv').value = v.dataset.v; sh.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', b === v)); } });
-    sh.querySelector('#go').onclick = () => { if (deposit(parseFloat(sh.querySelector('#dv').value))) closeSheet(); };
   }
   function assetsSheet() {
     const p = portfolio(), usd = p.total * SOL_USD();

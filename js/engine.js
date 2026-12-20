@@ -3,7 +3,11 @@ import { CONFIG } from './config.js';
 import { rnd, rint, pick, clamp, gauss, mulberry32, shortAddr } from './util.js';
 
 const KEY = 'rift.save.v' + CONFIG.version;
-const SOL = () => CONFIG.solUsd;
+let solUsd = CONFIG.solUsd, solSrc = 'fallback';
+const SOL = () => solUsd;
+// Harga SOL di-set sekali saat boot (harga asli), konstan sepanjang sesi supaya nilai posisi tidak melompat.
+export function setSolUsd(p, src) { if (p > 1 && p < 100000) { solUsd = p; solSrc = src || 'live'; } }
+export const solSource = () => solSrc;
 
 // ---------- Nama token ----------
 const A = ['Pepe', 'Doge', 'Moon', 'Rift', 'Void', 'Neon', 'Ghost', 'Pixel', 'Turbo', 'Chad', 'Wojak', 'Shiba', 'Nova', 'Cyber', 'Bonk', 'Frog', 'Cat', 'Gigachad', 'Sigma', 'Rekt', 'Based', 'Degen', 'Lunar', 'Purple', 'Shadow', 'Crown', 'King', 'Quantum', 'Zen', 'Blaze', 'Mega', 'Tiny', 'Wizard', 'Alpha', 'Meme', 'Hyper', 'Cosmic', 'Retro', 'Lord', 'Baby'];
@@ -39,7 +43,7 @@ function defaultState() {
     tasks: { day: new Date().toDateString(), vol: 0, trades: 0, claimed: {}, spun: false },
     copy: {}, follow: [], hidden: [], search: [],
     notif: { friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, priceAlerts: true, deposits: true, announce: true },
-    bank: { usd: 0, acct: String(rint(100000000, 999999999)), txs: [], profile: null, fails: 0, lockUntil: 0 },
+    bank: { sol: 0, acct: String(rint(100000000, 999999999)), txs: [], profile: null, fails: 0, lockUntil: 0 },
     launched: 0, createdAt: Date.now(), realized: 0, equity: [],
     settings: { quickButton: true, sound: false, lang: 'English' },
   };
@@ -228,7 +232,7 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
   if (!t) return { ok: false, err: 'Token not found' };
   if (!(sol > 0)) return { ok: false, err: 'Enter an amount' };
   const total = sol + p.fee + p.tip;
-  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds. Open Bank (+ in Portfolio) to deposit virtual funds' : 'Insufficient balance' };
+  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds left. Move SOL from your Bank back to Buying Power' : 'Insufficient balance' };
   const impact = clamp(sol / liqSol(t), 0, 0.9);
   if (impact * 100 > p.slip) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + p.slip + '%)' };
   const fill = price(t) * (1 + impact);
@@ -352,18 +356,13 @@ export function launchToken({ name, sym, devBuy, platform }) {
   save(); emit('state');
   return { ok: true, token: t };
 }
-export function deposit(sol) {
-  if (!(sol > 0) || sol > 1000) return false;
-  S.balance += sol; S.startBalance += sol; // setoran dihitung sebagai modal, bukan profit
-  save(); emit('state'); toast('Added ' + sol + ' SOL (virtual)', 'ok');
-  return true;
-}
-// ---------- Bank (akun virtual, USD) ----------
-export const BANK_LIMIT = { deposit: 10000, daily: 50000 };
-const cents = (n) => Math.round(n * 100) / 100;
-function bankTx(type, usd, extra) {
+// ---------- Bank (brankas SOL) ----------
+// Tidak ada deposit: satu-satunya modal adalah CONFIG.startBalance. Bank hanya memindahkan SOL milik pemain
+// (Buying Power <-> bank) atau mengirimnya ke trader lain. Saldo disimpan dalam SOL supaya selisih kurs tidak bisa dieksploitasi.
+const r6 = (n) => Math.round(n * 1e6) / 1e6;
+function bankTx(type, sol, extra) {
   const b = S.bank;
-  b.txs.unshift({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, usd, ts: Date.now(), bal: b.usd, ...extra });
+  b.txs.unshift({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, sol, usd: Math.round(Math.abs(sol) * SOL() * 100) / 100, ts: Date.now(), bal: b.sol, ...extra });
   if (b.txs.length > 200) b.txs.length = 200;
 }
 // Gerbang: akun harus terdaftar dan UI harus sudah memverifikasi PIN (token sekali pakai, 30 detik).
@@ -375,55 +374,42 @@ function bankGate() {
   return null;
 }
 function bankDone(msg) { authTok = 0; save(); emit('state'); toast(msg, 'ok'); return { ok: true }; }
-export function bankDeposit(amount, method) {
-  const gate = bankGate(); if (gate) return gate;
-  const usd = cents(amount);
-  if (!(usd >= 1)) return { ok: false, err: 'Minimum deposit is $1' };
-  if (usd > BANK_LIMIT.deposit) return { ok: false, err: 'Max per deposit is $' + BANK_LIMIT.deposit.toLocaleString('en-US') };
-  const day = new Date().toDateString();
-  const today = S.bank.txs.filter((t) => t.type === 'deposit' && new Date(t.ts).toDateString() === day).reduce((a, t) => a + t.usd, 0);
-  if (today + usd > BANK_LIMIT.daily) return { ok: false, err: 'Daily deposit limit is $' + BANK_LIMIT.daily.toLocaleString('en-US') };
-  S.bank.usd = cents(S.bank.usd + usd);
-  bankTx('deposit', usd, { method: method || 'Virtual card' });
-  return bankDone('Deposited $' + usd.toFixed(2) + ' (virtual)');
-}
-// Bank -> Buying Power (SOL). Dihitung sebagai modal, bukan profit.
+const MIN_SOL = 0.001;
+// Bank -> Buying Power. Dihitung sebagai modal, bukan profit.
 export function bankFund(amount) {
   const gate = bankGate(); if (gate) return gate;
-  const usd = cents(amount);
-  if (!(usd > 0)) return { ok: false, err: 'Enter an amount' };
-  if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
-  const sol = usd / SOL();
-  S.bank.usd = cents(S.bank.usd - usd); S.balance += sol; S.startBalance += sol;
-  bankTx('fund', -usd, { sol });
-  return bankDone('Moved $' + usd.toFixed(2) + ' to Buying Power');
+  const sol = r6(amount);
+  if (!(sol >= MIN_SOL)) return { ok: false, err: 'Minimum is ' + MIN_SOL + ' SOL' };
+  if (sol > S.bank.sol + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
+  S.bank.sol = r6(S.bank.sol - sol); S.balance += sol; S.startBalance += sol;
+  bankTx('fund', -sol);
+  return bankDone('Moved ' + sol + ' SOL to Buying Power');
 }
 // Buying Power -> Bank.
 export function bankWithdraw(amount) {
   const gate = bankGate(); if (gate) return gate;
-  const usd = cents(amount);
-  if (!(usd > 0)) return { ok: false, err: 'Enter an amount' };
-  const sol = usd / SOL();
+  const sol = r6(amount);
+  if (!(sol >= MIN_SOL)) return { ok: false, err: 'Minimum is ' + MIN_SOL + ' SOL' };
   if (sol > S.balance + 1e-9) return { ok: false, err: 'Insufficient Buying Power' };
   S.balance = Math.max(0, S.balance - sol); S.startBalance = Math.max(0, S.startBalance - sol);
-  S.bank.usd = cents(S.bank.usd + usd);
-  bankTx('withdraw', usd, { sol });
-  return bankDone('Withdrew $' + usd.toFixed(2) + ' to bank');
+  S.bank.sol = r6(S.bank.sol + sol);
+  bankTx('withdraw', sol);
+  return bankDone('Moved ' + sol + ' SOL to bank');
 }
 // Transfer ke trader lain (bot) lewat handle.
 export function bankSend(handle, amount, note) {
   const gate = bankGate(); if (gate) return gate;
   const h = String(handle || '').trim().replace(/^@/, '');
-  const usd = cents(amount);
+  const sol = r6(amount);
   if (!h) return { ok: false, err: 'Enter a recipient handle' };
   if (h.toLowerCase() === S.handle.toLowerCase()) return { ok: false, err: "You can't send to yourself" };
   const to = bots.find((b) => b.handle.toLowerCase() === h.toLowerCase());
   if (!to) return { ok: false, err: 'User @' + h + ' not found' };
-  if (!(usd >= 1)) return { ok: false, err: 'Minimum transfer is $1' };
-  if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
-  S.bank.usd = cents(S.bank.usd - usd);
-  bankTx('send', -usd, { to: to.handle, hue: to.hue, note: String(note || '').slice(0, 60) });
-  return bankDone('Sent $' + usd.toFixed(2) + ' to @' + to.handle);
+  if (!(sol >= MIN_SOL)) return { ok: false, err: 'Minimum is ' + MIN_SOL + ' SOL' };
+  if (sol > S.bank.sol + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
+  S.bank.sol = r6(S.bank.sol - sol);
+  bankTx('send', -sol, { to: to.handle, hue: to.hue, note: String(note || '').slice(0, 60) });
+  return bankDone('Sent ' + sol + ' SOL to @' + to.handle);
 }
 export function claimTask(key, credits) {
   nowDay();
@@ -478,5 +464,5 @@ export function start() {
   }, CONFIG.tickMs);
   window.addEventListener('beforeunload', () => { dirty = true; flush(); });
 }
-export const SOL_USD = () => CONFIG.solUsd;
+export const SOL_USD = () => solUsd;
 export function listTokens(filter) { return [...tokens.values()].filter(filter || (() => true)); }
