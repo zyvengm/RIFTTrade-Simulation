@@ -2,14 +2,15 @@
 // Opsi (parameter ketiga): { liq, price, secs, edit }
 //   liq   : tampilkan Liq di bawah nama (Watchlist), bukan hype
 //   price : tampilkan harga, bukan market cap
-//   secs  : jendela perubahan harga dalam detik (default 1 jam)
+//   secs  : jendela perubahan harga dalam detik (default 1 jam; sampai 24 jam lewat js/history.js)
 //   edit  : tampilkan tombol hapus dari watchlist
-import { price, tokenChange } from '../engine.js';
+import { price } from '../engine.js';
+import { windowChange } from '../history.js';
 import { I, avatar } from '../ui.js';
 import { fmtUsd, fmtPrice, fmtAge, fmtNum, cls, esc } from '../util.js';
 
 export function discoverRow(t, i, o = {}) {
-  const chg = tokenChange(t, Math.min(o.secs || 3600, t.candles.length));
+  const chg = windowChange(t, o.secs || 3600);
   const age = fmtAge(Date.now() - t.born);
   const sub = o.liq
     ? `<span class="hype liq">Liq ${fmtUsd(t.mc * 0.2)}</span>`
