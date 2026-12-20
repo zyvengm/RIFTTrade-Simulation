@@ -17,6 +17,13 @@ const B = {
 };
 const hideKey = 'rift.bank.hide';
 let hidden = false; try { hidden = localStorage.getItem(hideKey) === '1'; } catch (e) { /* abaikan */ }
+// Aksi yang diminta dari sheet Move Funds di Portfolio (js/movefunds.js). Dijalankan sekali begitu Bank terbuka.
+const PENDING_KEY = 'rift.bank.pending';
+function takePending() {
+  let v = null;
+  try { v = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); sessionStorage.removeItem(PENDING_KEY); } catch (e) { return null; }
+  return v && Date.now() - v.ts < 5 * 60000 && ['withdraw', 'fund', 'send'].includes(v.a) ? v.a : null;
+}
 const dayLabel = (ts) => {
   const d = new Date(ts), t = new Date(), k = (x) => x.toDateString();
   if (k(d) === k(t)) return 'Today'; if (k(d) === k(new Date(t - 864e5))) return 'Yesterday';
@@ -142,6 +149,9 @@ export function mount(root) {
       <div class="bk-hrow"><h3>Transactions</h3><div class="bk-f">${[['all', 'All'], ['in', 'In'], ['out', 'Out']].map(([k, l]) => `<button data-f="${k}" class="${flt === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${rows || `<div class="bk-empty"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#3a3a3a" stroke-width="2.500" stroke-linecap="round"><rect x="12" y="8" width="40" height="48" rx="6"/><path d="M22 22h20M22 31h20M22 40h11"/><circle cx="46" cy="46" r="9" fill="#121212" stroke="#8b5cf6"/><path d="M46 42v8M42 46h8" stroke="#8b5cf6"/></svg>
         <b>${b.txs.length ? 'Nothing in this view' : 'No transactions yet'}</b><span>${b.txs.length ? 'Try another filter.' : 'Move some SOL from Buying Power to start saving profits here.'}</span></div>`}`;
+    // dari Move Funds di Portfolio: langsung buka sheet jumlah yang diminta
+    const pend = takePending();
+    if (pend) setTimeout(() => act(pend), 0);
   }
 
   // ---------- Sheet jumlah ----------
