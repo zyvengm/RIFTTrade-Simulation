@@ -11,11 +11,3 @@ export const CONFIG = {
   almostBondMc: 45000,
   version: 4,
 };
-
-// Parameter yang bisa diubah admin (disimpan di perangkat ini). Dibaca saat boot, sebelum modul lain memakai CONFIG.
-export const ADMIN_CFG_KEY = 'rift.admin.cfg';
-export const LIMITS = { startBalance: [0.1, 1000], solUsd: [1, 10000], maxTokens: [20, 200], tickMs: [250, 5000] };
-try {
-  const o = JSON.parse(localStorage.getItem(ADMIN_CFG_KEY) || '{}');
-  for (const k of Object.keys(LIMITS)) { const v = +o[k]; if (Number.isFinite(v) && v >= LIMITS[k][0] && v <= LIMITS[k][1]) CONFIG[k] = v; }
-} catch (e) { /* abaikan */ }
