@@ -13,3 +13,6 @@
 .nw .sts svg { width: 14px; height: 14px; }
 .nw .qb { min-width: 80px; justify-content: center; }
 @media (max-width: 370px) { .tk.nw { padding: 12px 10px; column-gap: 10px; } .nw .av { width: 54px; height: 54px; } .nw .sts { font-size: 12px; gap: 6px; } .nw .qb { min-width: 62px; } }
+/* logo Solana dari assets/chains */
+.hd button.chain { border: 0; font: inherit; color: inherit; cursor: pointer; }
+.tk .av .cb i { background: url(../assets/chains/solana.png) center / cover; }
