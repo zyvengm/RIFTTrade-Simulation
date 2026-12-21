@@ -11,14 +11,13 @@ import * as cooking from './screens/cooking.js';
 import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
 import * as performance from './screens/performance.js';
-import * as admin from './screens/admin.js';
 import { loadSolPrice } from './price.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
 import * as login from './screens/login.js';
 import * as cloud from './cloud.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, admin, login };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, login };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const app = document.getElementById('app');
 const view = document.getElementById('view');
@@ -30,7 +29,7 @@ let cur = null, curName = '', det = null, base = 'trenches'; // cur = layar di k
 const EXTRA = [['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift]];
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'admin', 'login'].includes(active);
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'login'].includes(active);
   nav.classList.toggle('mhide', hide); // disembunyikan hanya di ponsel; di desktop sidebar selalu tampil
   view.classList.toggle('nonav', hide);
   nav.innerHTML = '<div class="brand"><img src="' + LOGO + '" alt="">RIFT</div>'
