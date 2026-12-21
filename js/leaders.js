@@ -4,6 +4,7 @@ import { S, bots, tokens, SOL_USD } from './engine.js';
 import { mulberry32, hashStr, clamp } from './util.js';
 
 export const RANGES = [['24h', 864e5], ['7d', 7 * 864e5], ['30d', 30 * 864e5], ['All', Infinity]];
+export const TOP = 100; // jumlah baris yang ditampilkan di papan Traders (peringkat 1-100)
 
 // Clan simulasi. `glyph` = indeks lambang di layar Traders.
 export const CLANS = [
@@ -30,16 +31,16 @@ function profile(b, i, dn) {
   const skill = clamp((b.win - 0.35) / 0.5, 0, 1);          // 0..1, dari win rate bot
   const gp = gauss(r);                                      // kemampuan/keberuntungan yang menetap
   const inClan = r() < 0.65, clanPick = r(), markPick = r(), tagPick = r();
-  // Papan ini berisi trader yang aktif, jadi mayoritas untung dan hanya sedikit yang rugi (makin pendek rentangnya makin banyak).
-  // Hasil = modal x (lognormal - batas rugi) per potongan waktu; potongan dijumlahkan sehingga 7d memuat 24h, 30d memuat 7d, All memuat 30d.
-  const part = (c, sg, floor, seed) => {
+  // Papan hanya memuat trader yang profit, jadi PnL tiap bot selalu positif: modal x lognormal per potongan waktu.
+  // Potongan dijumlahkan sehingga 7d memuat 24h, 30d memuat 7d, All memuat 30d.
+  const part = (c, sg, seed) => {
     const g = 0.45 * gp + 0.893 * gauss(mulberry32(i * 104729 + seed * 6151 + 11));
-    return cap * (Math.exp(g * sg + Math.log(c * (0.6 + 0.8 * skill))) - floor);
+    return cap * Math.exp(g * sg) * c * (0.6 + 0.8 * skill);
   };
-  const p24 = part(0.22, 0.95, 0.12, dn);
-  const p7 = p24 + part(0.7, 0.9, 0.2, 100000 + Math.floor(dn / 7));
-  const p30 = p7 + part(1.8, 0.85, 0.3, 200000 + Math.floor(dn / 30));
-  const pAll = p30 + part(6.5, 0.8, 0.4, 300000);
+  const p24 = part(0.17, 0.95, dn);
+  const p7 = p24 + part(0.64, 0.9, 100000 + Math.floor(dn / 7));
+  const p30 = p7 + part(1.68, 0.85, 200000 + Math.floor(dn / 30));
+  const pAll = p30 + part(6.2, 0.8, 300000);
 
   const q = mulberry32(i * 31337 + dn);
   const nAll = 40 + b.tr;
@@ -92,10 +93,11 @@ export function mine(range) {
   };
 }
 
-// Semua trader + pemain, urut PnL tertinggi. `rank` = posisi global.
+// Trader yang profit saja (termasuk pemain bila PnL-nya positif), urut PnL tertinggi. `rank` = posisi global.
 export function board(range) {
   const rows = people().map((p) => ({ id: p.id, bot: p.bot, name: p.name, tag: p.tag, mark: p.mark, hue: p.hue, clan: p.clan, pnl: p.p[range], trades: p.n[range], win: p.w[range], toks: p.tk[range], fav: p.fav }));
-  rows.push(mine(range));
+  const you = mine(range);
+  if (you.pnl >= 0.005) rows.push(you); // PnL nol atau rugi tidak masuk papan
   rows.sort((a, b) => b.pnl - a.pnl);
   rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;

@@ -3,7 +3,7 @@
 import { S, save, toggleFollow, toggleCopy } from '../engine.js';
 import { DEFAULT_PFP, pixelSrc, openSheet, closeSheet, selectSheet, showToast, emptyState } from '../ui.js';
 import { esc, hashStr } from '../util.js';
-import { RANGES, CLANS, board, clanBoard } from '../leaders.js';
+import { RANGES, TOP, CLANS, board, clanBoard, mine } from '../leaders.js';
 
 let tab = 'traders', range = '24h', filter = 'Everyone';
 const FILTERS = ['Everyone', 'Following', 'Copying'];
@@ -41,7 +41,7 @@ function stack(r) {
 function row(r) {
   const cl = r.clan >= 0 ? CLANS[r.clan] : null;
   return `<div class="tr-row ${r.me ? 'me' : ''}" data-id="${r.id}" role="button" tabindex="0">
-    <span class="tr-rk${r.rank <= 3 ? ' r' + r.rank : ''}">${r.rank}</span>${avatarOf(r)}
+    <span class="tr-rk${r.rank <= 3 ? ' r' + r.rank : r.rank >= 100 ? ' w3' : ''}">${r.rank}</span>${avatarOf(r)}
     <div class="tr-nm"><div class="tr-n1"><b>${esc(r.name)}${r.mark ? ' ' + r.mark : ''}</b>${cl ? `<i class="tr-bd" title="${esc(cl.name)}">${emblem(cl, 17)}</i>` : ''}${r.me ? '<span class="tr-you">You</span>' : ''}</div><span>${esc(r.tag)}</span></div>
     <div class="tr-rt"><b class="${sgn(r.pnl)}">${money(r.pnl)}</b>${stack(r)}</div></div>`;
 }
@@ -55,7 +55,7 @@ function clanRow(c) {
 }
 
 const meCard = (you, total) => `<div class="tr-me">${avatarOf(you, 'md')}
-  <div class="tr-mm"><span class="tr-k">Your rank</span><div><b>#${you.rank.toLocaleString('en-US')}</b><span class="tr-of">/${total}</span><button class="tr-x" data-x>${S.xHandle ? '@' + esc(S.xHandle) : 'Link X'}</button></div></div>
+  <div class="tr-mm"><span class="tr-k">Your rank</span><div>${you.rank ? `<b>#${you.rank.toLocaleString('en-US')}</b><span class="tr-of">/${total}</span>` : '<b>Unranked</b>'}<button class="tr-x" data-x>${S.xHandle ? '@' + esc(S.xHandle) : 'Link X'}</button></div></div>
   <div class="tr-mr"><b class="${sgn(you.pnl)}">${money(you.pnl)}</b><button class="tr-sh" data-share aria-label="Share my rank">${UP}</button></div></div>`;
 
 export function mount(root) {
@@ -77,10 +77,11 @@ export function mount(root) {
       list.innerHTML = clanBoard(range).map(clanRow).join('') || emptyState('No clans yet');
       return;
     }
-    const all = board(range), you = all.find((r) => r.me);
+    const all = board(range), you = all.find((r) => r.me) || mine(range);
     meBox.innerHTML = meCard(you, all.length);
-    const rows = filter === 'Following' ? all.filter((r) => S.follow.includes(r.id)) : filter === 'Copying' ? all.filter((r) => S.copy[r.id]) : all;
-    list.innerHTML = rows.length ? rows.map(row).join('')
+    const rows = filter === 'Following' ? all.filter((r) => S.follow.includes(r.id)) : filter === 'Copying' ? all.filter((r) => S.copy[r.id]) : all.slice(0, TOP);
+    const foot = filter === 'Everyone' && all.length > TOP ? `<p class="tr-foot">Showing the top ${TOP} traders</p>` : '';
+    list.innerHTML = rows.length ? rows.map(row).join('') + foot
       : emptyState(filter === 'Following' ? 'You are not following anyone yet. Tap a trader and press Follow.' : 'You are not copying anyone yet. Tap a trader and press Copy trade.');
   }
 
@@ -145,8 +146,9 @@ export function mount(root) {
   }
 
   function share() {
-    const all = board(range), you = all.find((r) => r.me);
-    const txt = `RIFT Trade Simulation: ${you.name} is #${you.rank} of ${all.length} on the ${range} leaderboard (${money(you.pnl)} realized PnL).`;
+    const all = board(range), you = all.find((r) => r.me) || mine(range);
+    const place = you.rank ? `is #${you.rank} of ${all.length} on` : 'is not yet ranked on';
+    const txt = `RIFT Trade Simulation: ${you.name} ${place} the ${range} leaderboard (${money(you.pnl)} realized PnL).`;
     if (navigator.share) navigator.share({ text: txt }).catch(() => {});
     else { try { navigator.clipboard.writeText(txt); } catch (err) { /* abaikan */ } showToast('Rank copied'); }
   }
@@ -155,8 +157,8 @@ export function mount(root) {
     const v = e.target.closest('[data-v]'); if (v) { tab = v.dataset.v; draw(); return; }
     const r = e.target.closest('[data-r]'); if (r) { range = r.dataset.r; draw(); return; }
     if (e.target.closest('#fl')) {
-      const n = board(range).length;
-      selectSheet('Show', FILTERS, filter, (f) => { filter = f; draw(); }, [`All ${n} traders`, `${S.follow.length} followed`, `${Object.keys(S.copy).length} copied`]);
+      const n = Math.min(board(range).length, TOP);
+      selectSheet('Show', FILTERS, filter, (f) => { filter = f; draw(); }, [`Top ${n} traders`, `${S.follow.length} followed`, `${Object.keys(S.copy).length} copied`]);
       return;
     }
     if (e.target.closest('[data-x]')) return xSheet();

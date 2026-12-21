@@ -194,7 +194,15 @@ function prune() {
 }
 
 // ---------- Bot trader ----------
-const HANDLES = ['Rambo', 'EdgyPrice', 'Yatomi', 'quanhoang', 'VQX000', 'honda', 'BABI', 'Just a Wolf', 'tao1', 'millyz', 'DiLduck', 'tiew', 'scvvm', 'Aven', 'MacPunk', 'ShadowFi', 'noodle', 'orca_x', 'kimchi', 'RektKing', 'DegenDao', 'ghostbid', 'sol_sensei', 'LunaTic', 'pixelape', 'frogwhale', 'alpha_zero', 'moonmilk', 'vault7', 'zenmaster'];
+const HANDLES = ['Rambo', 'EdgyPrice', 'Yatomi', 'quanhoang', 'VQX000', 'honda', 'BABI', 'Just a Wolf', 'tao1', 'millyz', 'DiLduck', 'tiew', 'scvvm', 'Aven', 'MacPunk', 'ShadowFi', 'noodle', 'orca_x', 'kimchi', 'RektKing', 'DegenDao', 'ghostbid', 'sol_sensei', 'LunaTic', 'pixelape', 'frogwhale', 'alpha_zero', 'moonmilk', 'vault7', 'zenmaster',
+  // 70 trader tambahan (nama karangan) agar papan Traders bisa menampilkan peringkat 1-100. Ditaruh di belakang supaya 30 trader awal tidak berubah.
+  'NeonPilot', 'sol_hunter', 'ApeLord', 'PixelNomad', 'ZenDegen', '0xKitsune', 'lunar_fox', 'MemeSurgeon', 'gigabrain_21', 'RugSurvivor',
+  'cobalt_ape', 'WenLambo', 'driftking', 'SatoshiSnail', 'voidrunner', 'candle_monk', 'BagHolderBob', 'turbo_tofu', 'HodlHamster', 'mint_witch',
+  'GreenCandleGuy', 'sniper_lyn', 'DustyWallet', 'pump_oracle', 'IronHands88', 'cryptid_dev', 'FOMOfox', 'slippage_sam', 'MoonCartel', 'rektless',
+  'BlockBandit', 'ghost_liquidity', 'ChadWizard', 'sol_samurai', 'tokyo_degen', 'DiamondDuck', 'basedbaker', 'nightcandle', 'PepePilot', 'swap_sensei',
+  'LiquidLark', 'trench_rat', 'GammaGoblin', 'bonk_baron', 'wick_hunter', 'DeepPocket', 'astro_ape', 'MoonMinted', 'yolo_yeti', 'FlashFlipper',
+  'cipher_cat', 'Wen_Moon', 'zk_zebra', 'AlphaAnt', 'dex_diver', 'KiloKnight', 'plasma_pup', 'RocketRaven', 'sigma_stag', 'OrbitOtter',
+  'candlewitch', 'hyperhawk', 'NovaNomad', 'chain_chimp', 'volt_viper', 'LedgerLynx', 'tidal_trader', 'EmberApe', 'quartz_quokka', 'MintMarmot'];
 export const bots = HANDLES.map((h, i) => {
   const r = mulberry32(i * 7919 + 13);
   const win = 0.35 + r() * 0.5;
@@ -206,6 +214,16 @@ export const bots = HANDLES.map((h, i) => {
   };
 });
 
+// Laju callout per trader dihitung dari 30 trader awal. Saat jumlah trader bertambah, callout per putaran dan batas riwayat
+// ikut naik, jadi tiap trader tetap sering muncul (Friends Feed dan CopyTrade tidak jadi sepi).
+const BASE_CALLERS = 30;
+const callScale = () => bots.length / BASE_CALLERS;
+const calloutCap = () => Math.round(60 * callScale());
+function botCalls() {
+  const x = callScale();
+  let n = Math.floor(x) + (Math.random() < x - Math.floor(x) ? 1 : 0);
+  while (n-- > 0) botCall();
+}
 function botCall() {
   const pool = [...tokens.values()].filter((t) => !t.rugged && t.status !== 'migrated');
   if (!pool.length) return;
@@ -213,7 +231,7 @@ function botCall() {
   const lines = ['aped in early, chart looks clean', 'dev locked, sending it', 'this one runs, trust me', 'quick flip incoming', 'new meta, sized up', 'holders growing fast, loading', 'volume is waking up', 'degen play, small size'];
   const c = { id: 'c' + Date.now() + Math.random(), bot: b.id, handle: b.handle, hue: b.hue, tokenId: t.id, sym: t.sym, name: t.name, mc0: t.mc, ts: Date.now(), text: pick(lines) };
   callouts.unshift(c);
-  if (callouts.length > 60) callouts.pop();
+  if (callouts.length > calloutCap()) callouts.pop();
   if (S.copy[b.id]) {
     const r = buy(t.id, S.copy[b.id].sol, 0, true);
     if (r.ok) toast('Copied @' + b.handle + ': bought ' + t.sym, 'ok');
@@ -421,13 +439,13 @@ export function tokenChange(t, secs) {
 export function start() {
   if (tokens.size === 0) spawnInitial();
   if (timer) return;
-  for (let i = 0; i < 6; i++) botCall();
+  for (let i = 0, n = Math.round(6 * callScale()); i < n; i++) botCall();
   timer = setInterval(() => {
     tickN++;
     const ts = Date.now();
     for (const t of tokens.values()) stepToken(t, ts);
     if (tickN % rint(4, 8) === 0 || Math.random() < 0.12) spawnOne();
-    if (tickN % 9 === 0) botCall();
+    if (tickN % 9 === 0) botCalls();
     checkOrders(); checkAlerts();
     if (tickN % 4 === 0) { S.equity.push({ t: ts, v: portfolio().total * SOL() }); if (S.equity.length > 400) S.equity.shift(); }
     if (tickN % 5 === 0) flush();
