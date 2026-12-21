@@ -47,7 +47,7 @@ function defaultState() {
     tasks: { day: new Date().toDateString(), vol: 0, trades: 0, claimed: {}, spun: false },
     copy: {}, follow: [], hidden: [], search: [],
     notif: { friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, priceAlerts: true, deposits: true, announce: true },
-    bank: { usd: 0, acct: String(rint(100000000, 999999999)), txs: [], profile: null, fails: 0, lockUntil: 0 },
+    sent: [], // riwayat pengiriman SOL ke trader lain (lihat sendFunds)
     launched: 0, createdAt: Date.now(), realized: 0, equity: [],
     settings: { quickButton: true, sound: false, lang: 'English' },
   };
@@ -58,7 +58,11 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const o = JSON.parse(raw);
-      if (o && o.v === CONFIG.version) return Object.assign(defaultState(), o);
+      if (o && o.v === CONFIG.version) {
+        const s = Object.assign(defaultState(), o);
+        delete s.bank; // sistem Bank sudah dihapus; buang data lama dari save yang ada
+        return s;
+      }
     }
   } catch (e) { /* storage kosong atau diblokir */ }
   return defaultState();
@@ -237,7 +241,7 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
   if (!t) return { ok: false, err: 'Token not found' };
   if (!(sol > 0)) return { ok: false, err: 'Enter an amount' };
   const total = sol + p.fee + p.tip;
-  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds left. Move SOL from your Bank back to Buying Power' : 'Insufficient balance' };
+  if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds left. Reset your account in Settings to start over' : 'Insufficient balance' };
   const impact = clamp(sol / liqSol(t), 0, 0.9);
   if (impact * 100 > p.slip) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + p.slip + '%)' };
   const fill = price(t) * (1 + impact);
@@ -363,67 +367,25 @@ export function launchToken({ name, sym, devBuy, platform }) {
   save(); emit('state');
   return { ok: true, token: t };
 }
-// ---------- Bank (akun USD) ----------
-// Tidak ada deposit: satu-satunya modal adalah CONFIG.startBalance. Bank hanya memindahkan dana milik pemain
-// (Buying Power <-> bank, dikonversi dengan harga SOL asli) atau mengirimnya ke trader lain.
-// Konversi hanya jalan bila harga SOL live berhasil diambil, supaya harga cadangan/basi tidak bisa dipakai mengakali kurs.
-const cents = (n) => Math.round(n * 100) / 100;
-function bankTx(type, usd, extra) {
-  const b = S.bank;
-  b.txs.unshift({ id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, usd, ts: Date.now(), bal: b.usd, ...extra });
-  if (b.txs.length > 200) b.txs.length = 200;
-}
-// Gerbang: akun harus terdaftar dan UI harus sudah memverifikasi PIN (token sekali pakai, 30 detik).
-let authTok = 0;
-export function bankAuthorize() { authTok = Date.now() + 30000; }
-function bankGate() {
+// ---------- Kirim ke trader lain ----------
+// Mengirim SOL dari Buying Power ke trader lain (bot) lewat username. Dana keluar dari akun, jadi modal bersih
+// (startBalance) ikut turun dan pengiriman tidak dihitung sebagai kerugian trading.
+export function sendFunds(handle, amount, note) {
+  if (cloudLock()) return lockedErr();
   if (S.banned) return { ok: false, err: 'Account suspended by admin' };
-  if (!S.bank.profile) return { ok: false, err: 'Create your bank account first' };
-  if (authTok < Date.now()) return { ok: false, err: 'PIN required' };
-  return null;
-}
-function convGate() { return solSrc === 'live' ? null : { ok: false, err: 'Live SOL price unavailable. Reload when online to move funds between Bank and Buying Power' }; }
-function bankDone(msg) { authTok = 0; save(); emit('state'); toast(msg, 'ok'); return { ok: true }; }
-const fx = (n) => '$' + n.toFixed(2);
-// Bank -> Buying Power (USD -> SOL). Dihitung sebagai modal, bukan profit.
-export function bankFund(amount) {
-  if (cloudLock()) return lockedErr();
-  const gate = bankGate() || convGate(); if (gate) return gate;
-  const usd = cents(amount);
-  if (!(usd >= 1)) return { ok: false, err: 'Minimum is $1' };
-  if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
-  const sol = usd / SOL();
-  S.bank.usd = cents(S.bank.usd - usd); S.balance += sol; S.startBalance += sol;
-  bankTx('fund', -usd, { sol });
-  return bankDone('Moved ' + fx(usd) + ' to Buying Power');
-}
-// Buying Power -> Bank (SOL -> USD).
-export function bankWithdraw(amount) {
-  if (cloudLock()) return lockedErr();
-  const gate = bankGate() || convGate(); if (gate) return gate;
-  const usd = cents(amount);
-  if (!(usd >= 1)) return { ok: false, err: 'Minimum is $1' };
-  const sol = usd / SOL();
-  if (sol > S.balance + 1e-9) return { ok: false, err: 'Insufficient Buying Power' };
-  S.balance = Math.max(0, S.balance - sol); S.startBalance = Math.max(0, S.startBalance - sol);
-  S.bank.usd = cents(S.bank.usd + usd);
-  bankTx('withdraw', usd, { sol });
-  return bankDone('Moved ' + fx(usd) + ' to bank');
-}
-// Transfer ke trader lain (bot) lewat handle.
-export function bankSend(handle, amount, note) {
-  const gate = bankGate(); if (gate) return gate;
   const h = String(handle || '').trim().replace(/^@/, '');
-  const usd = cents(amount);
-  if (!h) return { ok: false, err: 'Enter a recipient handle' };
+  if (!h) return { ok: false, err: 'Choose a recipient' };
   if (h.toLowerCase() === S.handle.toLowerCase()) return { ok: false, err: "You can't send to yourself" };
   const to = bots.find((b) => b.handle.toLowerCase() === h.toLowerCase());
   if (!to) return { ok: false, err: 'User @' + h + ' not found' };
-  if (!(usd >= 1)) return { ok: false, err: 'Minimum is $1' };
-  if (usd > S.bank.usd + 1e-9) return { ok: false, err: 'Insufficient bank balance' };
-  S.bank.usd = cents(S.bank.usd - usd);
-  bankTx('send', -usd, { to: to.handle, hue: to.hue, note: String(note || '').slice(0, 60) });
-  return bankDone('Sent ' + fx(usd) + ' to @' + to.handle);
+  const sol = Math.round(amount * 1e4) / 1e4;
+  if (!(sol >= 0.01)) return { ok: false, err: 'Minimum is 0.01 SOL' };
+  if (sol > S.balance + 1e-9) return { ok: false, err: 'Insufficient Buying Power' };
+  S.balance = Math.max(0, S.balance - sol); S.startBalance = Math.max(0, S.startBalance - sol);
+  S.sent.unshift({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), to: to.handle, hue: to.hue, sol, note: String(note || '').slice(0, 60) });
+  if (S.sent.length > 100) S.sent.length = 100;
+  save(); emit('state'); toast('Sent ' + sol + ' SOL to @' + to.handle, 'ok');
+  return { ok: true };
 }
 export function claimTask(key, credits) {
   nowDay();
