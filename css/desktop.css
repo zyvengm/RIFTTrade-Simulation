@@ -1,0 +1,40 @@
+/* RIFT desktop (>=1100px): sidebar kiri, daftar di tengah, detail token di panel kanan.
+   Di bawah 1100px tidak ada yang berubah (layout ponsel). Logika panel ada di js/main.js. */
+#detail, .nav .brand, .nav .sp, .nav .dx { display: none; }
+@media (max-width: 1099.98px) { .nav.mhide { display: none; } }
+
+@media (min-width: 1100px) {
+  /* #app di styles.css memakai overflow-x:hidden, itu mematikan position:sticky; clip tidak. */
+  #app { max-width: 1600px; display: grid; grid-template-columns: 232px minmax(380px, 500px) minmax(0, 1fr); align-items: start; overflow-x: clip; }
+  #view, #view.nonav { grid-column: 2; grid-row: 1; min-width: 0; min-height: 100dvh; padding-bottom: 28px; }
+
+  /* Sidebar */
+  .nav { position: sticky; top: 0; left: auto; bottom: auto; transform: none; grid-column: 1; grid-row: 1; width: auto; max-width: none; height: 100dvh; flex-direction: column; align-items: stretch; gap: 4px; padding: 20px 14px; background: none; backdrop-filter: none; border: 0; border-right: 1px solid #1c1c1c; border-radius: 0; box-shadow: none; }
+  .nav .brand { display: flex; align-items: center; gap: 10px; padding: 4px 14px 20px; font-size: 22px; font-weight: 800; letter-spacing: .5px; }
+  .nav .brand img { width: 32px; height: 32px; border-radius: 9px; }
+  .nav .sp { display: block; flex: 1; }
+  .nav a { flex: none; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 13px 16px; font-size: 16px; font-weight: 600; border-radius: 14px; }
+  .nav a.dx { display: flex; }
+  .nav a svg { width: 22px; height: 22px; }
+  .nav a:hover { background: #101010; color: #fff; }
+  .nav a.on { background: #171717; color: #fff; }
+
+  /* Panel detail token */
+  #detail { display: block; grid-column: 3; grid-row: 1; position: sticky; top: 0; height: 100dvh; overflow-y: auto; border-left: 1px solid #1c1c1c; background: var(--bg); scrollbar-width: thin; }
+  #detail > div { max-width: 760px; margin: 0 auto; position: relative; }
+  .dph { min-height: 100%; display: grid; place-items: center; }
+  .dph .empty { padding: 0 24px; }
+  /* Bar Buy/Sell: fixed di ponsel, sticky di dasar panel di desktop (spacer 110px di token.js ditarik balik) */
+  #detail .tbar { position: sticky; bottom: 0; width: auto; max-width: none; margin-top: -110px; }
+
+  /* Daftar bisa diklik dengan mouse */
+  .tk, .dr { cursor: pointer; }
+  .tk:hover, .dr:hover { background: #0b0b0b; }
+
+  /* Sheet jadi kartu melayang, bukan menempel di dasar layar */
+  .sheet { bottom: 28px; border-radius: 24px; max-width: 460px; transform: translateY(calc(100% + 40px)); }
+
+  /* Layar login: satu kolom di tengah, tanpa sidebar dan panel */
+  #app.is-login { grid-template-columns: 1fr minmax(380px, 480px) 1fr; }
+  #app.is-login .nav, #app.is-login #detail { display: none; }
+}

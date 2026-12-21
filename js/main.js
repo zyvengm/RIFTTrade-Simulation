@@ -1,6 +1,6 @@
 // Router + shell RIFT.
 import * as E from './engine.js';
-import { I, showToast, LOGO } from './ui.js';
+import { I, showToast, LOGO, emptyState } from './ui.js';
 import * as discover from './screens/discover.js';
 import * as trenches from './screens/trenches.js';
 import * as track from './screens/track.js';
@@ -16,30 +16,69 @@ import * as admin from './screens/admin.js';
 import { loadSolPrice } from './price.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
+import * as login from './screens/login.js';
+import * as cloud from './cloud.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance, admin };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance, admin, login };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
+const app = document.getElementById('app');
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
-let cur = null, curName = '';
+const detailEl = document.getElementById('detail');
+const DESK = window.matchMedia('(min-width: 1100px)'); // layout desktop: sidebar + daftar + panel detail (css/desktop.css)
+const PH = '<div class="dph">' + emptyState('Select a token to open its chart and trade') + '</div>';
+let cur = null, curName = '', det = null, base = 'trenches'; // cur = layar di kolom tengah, det = token di panel kanan, base = tab terakhir
+const EXTRA = [['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift], ['bank', 'Bank', I.wallet]];
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance', 'admin'].includes(active);
-  nav.style.display = hide ? 'none' : 'flex';
-  document.getElementById('view').classList.toggle('nonav', hide);
-  nav.innerHTML = TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('');
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance', 'admin', 'login'].includes(active);
+  nav.classList.toggle('mhide', hide); // disembunyikan hanya di ponsel; di desktop sidebar selalu tampil
+  view.classList.toggle('nonav', hide);
+  nav.innerHTML = '<div class="brand"><img src="' + LOGO + '" alt="">RIFT</div>'
+    + TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('')
+    + '<span class="sp"></span>'
+    + EXTRA.map(([k, l, ic]) => `<a href="#/${k}" class="dx ${k === active ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('');
 }
 function route() {
   const [, name = 'trenches', ...rest] = (location.hash || '#/trenches').split('/');
   const key = routes[name] ? name : 'trenches';
+  if (cloud.needsLogin() && key !== 'login') { location.hash = '#/login'; return; } // akun cloud wajib login (atau pilih main offline)
+  if (DESK.matches && key === 'token') { // desktop: token di panel kanan, daftar di tengah tetap (scroll terjaga)
+    if (!cur || curName === 'token' || curName === 'login') mountCenter(base);
+    openDetail(rest[0]);
+    return;
+  }
+  if (DESK.matches && det && key === curName) { closeDetail(); return; } // hanya menutup panel, daftar tidak dimuat ulang
+  closeDetail();
+  mountCenter(key, rest[0]);
+}
+function mountCenter(key, arg) {
   if (cur && cur.destroy) cur.destroy();
   view.innerHTML = ''; window.scrollTo(0, 0);
   const el = document.createElement('div'); // container baru per layar supaya listener lama ikut hilang
   view.appendChild(el);
   buildNav(key); curName = key;
-  cur = routes[key].mount(el, { arg: rest[0] }) || {};
+  app.classList.toggle('is-login', key === 'login');
+  if (key !== 'token' && key !== 'login') base = key;
+  cur = routes[key].mount(el, { arg }) || {};
+}
+function openDetail(id) {
+  if (det && det.destroy) det.destroy();
+  detailEl.innerHTML = ''; detailEl.scrollTop = 0;
+  const el = document.createElement('div');
+  detailEl.appendChild(el);
+  det = token.mount(el, { arg: id }) || {};
+}
+function closeDetail() {
+  if (det && det.destroy) det.destroy();
+  det = null;
+  detailEl.innerHTML = DESK.matches ? PH : '';
 }
 window.addEventListener('hashchange', route);
+DESK.addEventListener('change', route); // layar melewati breakpoint: susun ulang
+document.addEventListener('keydown', (e) => { // Esc menutup panel detail (kecuali ada sheet terbuka)
+  if (e.key === 'Escape' && det && DESK.matches && !document.getElementById('sheets').classList.contains('open')) location.hash = '#/' + base;
+});
 
 // Delegasi klik global
 document.addEventListener('click', (e) => {
@@ -52,17 +91,22 @@ document.addEventListener('click', (e) => {
   const g = e.target.closest('[data-go]');
   if (g) { location.hash = g.dataset.go; return; }
   const b = e.target.closest('[data-back]');
-  if (b) { history.length > 1 ? history.back() : (location.hash = '#/trenches'); }
+  if (b) {
+    if (det && b.closest('#detail')) { location.hash = '#/' + base; return; } // desktop: tombol kembali menutup panel
+    history.length > 1 ? history.back() : (location.hash = '#/trenches');
+  }
 });
 
 E.subscribe((type, data) => {
   if (type === 'toast') showToast(data.msg, data.kind);
-  if (type === 'tick' && cur && cur.tick) cur.tick();
-  if (type === 'state' && cur && cur.state) cur.state();
+  if (type === 'tick') { if (cur && cur.tick) cur.tick(); if (det && det.tick) det.tick(); }
+  if (type === 'state') { if (cur && cur.state) cur.state(); if (det && det.state) det.state(); }
 });
 
 const px = await loadSolPrice(CONFIG.solUsd); // harga SOL asli, dipakai sepanjang sesi
 E.setSolUsd(px.price, px.src);
+await cloud.init(); // pulihkan sesi Supabase dan tarik saldo/posisi dari server (bila dikonfigurasi)
+cloud.start();
 E.start();
 route();
 setTimeout(() => { const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 450); }, 700);
