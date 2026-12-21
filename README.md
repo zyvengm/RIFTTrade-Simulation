@@ -18,7 +18,7 @@ Everything is **virtual**: balances, tokens and traders. There is no real money 
 - **Discover**: Watchlist, Hot Searches, Trending, filters by age / market cap / order, search
 - **Token detail**: candle chart (1s-1m), MA / EMA / BOLL / RSI indicators, token audit, recent trades, price alerts
 - **Trade**: market buy/sell with slippage, fee and tip; limit orders (buy dip, take profit, stop loss)
-- **Traders**: PnL leaderboard (24h / 7d / 30d / All) with a "Your rank" card, Everyone / Following / Copying filters and a Clans tab. Tap a trader to Follow, auto CopyTrade and see stats (win rate, average multiple, best token). Lists the top 100 of 100 simulated traders plus you, profitable traders only: you appear once your realized PnL is positive. Bot PnL is scaled to a 5 SOL bankroll and reshuffles daily (UTC) Tap a trader's photo to open their public profile (simulated assets, PnL chart, open and closed positions, callouts).
+- **Traders**: PnL leaderboard (24h / 7d / 30d / All) with a "Your rank" card, Everyone / Following / Copying filters and a Clans tab. Tap a trader to Follow, auto CopyTrade and see stats (win rate, average multiple, best token). Lists the top 100 of 100 simulated traders plus you, profitable traders only: you appear once your realized PnL is positive. Bot PnL is scaled to a 5 SOL bankroll and reshuffles daily (UTC). Tap a trader's photo to open their public profile (simulated assets, PnL chart, open and closed positions, callouts).
 - **Track**: Callouts, Friends Feed, Wallet Tracker
 - **Portfolio**: total assets, positions, trade history, orders, alerts, shareable PnL card
 - **Cooking**: launch your own token and earn creator rewards
