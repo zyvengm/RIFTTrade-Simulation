@@ -124,8 +124,40 @@ export function openSheet(html, onMount) {
   el.classList.remove('open'); void el.offsetWidth; el.classList.add('open');
   el.onclick = (e) => { if (e.target.closest('[data-close]')) closeSheet(); };
   const sh = el.querySelector('.sheet');
+  enableSwipeClose(el, sh);
   if (onMount) onMount(sh);
   return sh;
+}
+// Seret sheet ke bawah untuk menutup (sentuh). Hanya aktif bila isi sheet ada di posisi paling atas,
+// jadi menggulir isi yang panjang tetap normal. Lewat ~30% tinggi atau gerakan cepat = tutup, selain itu kembali.
+function enableSwipeClose(el, sh) {
+  const scrim = el.querySelector('.scrim');
+  let y0 = 0, t0 = 0, dy = 0, armed = false, active = false;
+  sh.addEventListener('touchstart', (e) => {
+    armed = false; active = false;
+    if (e.touches.length !== 1 || e.target.closest('input,textarea,select')) return;
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0;
+    armed = sh.scrollTop <= 0 || !!e.target.closest('.grab');
+  }, { passive: true });
+  sh.addEventListener('touchmove', (e) => {
+    if (!armed) return;
+    const d = e.touches[0].clientY - y0;
+    if (!active) { if (d > 8) active = true; else { if (d < -8) armed = false; return; } }
+    e.preventDefault();
+    dy = Math.max(0, d);
+    sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`;
+    scrim.style.transition = 'none'; scrim.style.opacity = String(Math.max(0, 1 - dy / sh.offsetHeight));
+  }, { passive: false });
+  const end = () => {
+    if (!active) return;
+    active = false; armed = false;
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6 && dy > 40;
+    sh.style.transition = ''; scrim.style.transition = '';
+    sh.style.transform = ''; scrim.style.opacity = '';
+    if (dy > sh.offsetHeight * 0.3 || fast) closeSheet();
+  };
+  sh.addEventListener('touchend', end);
+  sh.addEventListener('touchcancel', end);
 }
 export function closeSheet() {
   const el = sheets(); el.classList.remove('open');
