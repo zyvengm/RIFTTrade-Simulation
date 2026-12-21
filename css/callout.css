@@ -1,0 +1,4 @@
+/* Kartu token di Callouts. Kelas .pc juga dipakai sel kalender Performance (styles.css),
+   jadi di sini gaya kalender dibatalkan khusus untuk kartu di dalam .post. */
+.post .pc { aspect-ratio: auto; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; border-radius: 12px; }
+.post .pc .a b { font-weight: 700; }
