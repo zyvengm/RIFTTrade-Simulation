@@ -260,27 +260,6 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .pos-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #0f0f0f; }
 .pos-row .m { flex: 1; min-width: 0; } .pos-row .m b { font-size: 16.5px; } .pos-row .m div { color: var(--mut); font-size: 13px; margin-top: 3px; }
 .pos-row .r { text-align: right; } .pos-row .r b { font-size: 16px; display: block; }
-/* traders */
-.cg { margin: 10px 16px; border-radius: 18px; padding: 16px; position: relative; overflow: hidden; background: #141414; }
-.cg.top { background: radial-gradient(circle at 85% 0, #7c3aed 0, transparent 55%), linear-gradient(135deg, #3b1d78, #1a0f33); }
-.cg .hrow { display: flex; align-items: center; gap: 12px; }
-.cg .hrow .rk { width: 20px; color: var(--mut); font-size: 17px; font-weight: 600; }
-.cg .hrow .nn { flex: 1; min-width: 0; } .cg .hrow .nn b { font-size: 17px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cg .hrow .nn span { color: var(--mut); font-size: 14px; }
-.cg .hrow .st { text-align: right; min-width: 70px; } .cg .hrow .st b { display: block; font-size: 16px; } .cg .hrow .st span { color: var(--mut); font-size: 13px; }
-.cg .bm { color: rgba(255,255,255,.5); font-size: 13px; letter-spacing: .5px; margin-top: 14px; } .cg .bx { font-size: 46px; font-weight: 800; line-height: 1.1; margin: 4px 0 10px; }
-.cg .tkc { display: flex; gap: 8px; margin-top: 12px; align-items: center; overflow-x: auto; scrollbar-width: none; }
-.tkc .c { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.07); border-radius: 10px; padding: 6px 9px; font-size: 14px; white-space: nowrap; flex: none; } .tkc .c b { color: var(--up); }
-.tkc .c img { width: 20px; height: 20px; border-radius: 5px; image-rendering: pixelated; }
-.fol { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; flex: none; margin-left: auto; }
-.fol.on { background: var(--pri); }
-.cgh { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 4px; }
-.cgh h3 { margin: 0; font-size: 21px; font-weight: 800; } .cgh h3 b { color: var(--pri2); }
-.lb { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1px solid #0d0d0d; } .lb.me { background: rgba(139,92,246,.1); }
-.lb .rk { width: 26px; text-align: center; color: var(--mut); font-weight: 700; }
-.lb .m { flex: 1; min-width: 0; } .lb .m b { font-size: 16px; } .lb .m div { color: var(--mut); font-size: 13px; margin-top: 2px; }
-.lb .r { text-align: right; } .lb .r b { font-size: 16px; display: block; }
-.hero { margin: 12px 16px; background: #141414; border-radius: 18px; padding: 18px; }
-.hero h3 { margin: 0 0 8px; font-size: 20px; } .hero p { color: var(--mut); line-height: 1.45; margin: 0 0 16px; font-size: 14.5px; }
 /* settings */
 .sg { padding: 0 16px; }
 .mi { display: flex; align-items: center; gap: 14px; padding: 19px 0; font-size: 18px; font-weight: 500; border-bottom: 1px solid #101010; width: 100%; text-align: left; color: #fff; text-decoration: none; }
@@ -543,3 +522,88 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .ad-act { display: flex; gap: 8px; flex: none; } .ad-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-weight: 700; white-space: nowrap; }
 .ad-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px 8px; font-size: 13px; }
 .ad-n { display: block; margin: -6px 2px 4px; color: var(--mut); font-size: 12px; }
+
+/* ---- Traders: papan peringkat (ukuran diukur dari screenshot referensi) ---- */
+.tr { background: linear-gradient(180deg, rgba(139,92,246,.5) 0, rgba(139,92,246,.3) 70px, rgba(139,92,246,.1) 125px, rgba(139,92,246,0) 175px); }
+.tr-top { position: relative; padding: calc(12px + env(safe-area-inset-top)) 17px 0; }
+.tr-deco { position: absolute; z-index: 0; right: -2px; top: calc(4px + env(safe-area-inset-top)); width: 190px; height: auto; color: rgba(196,176,255,.55); pointer-events: none; }
+.tr-ti { position: relative; display: flex; gap: 26px; }
+.tr-ti button { font-size: 26px; line-height: 34px; font-weight: 800; letter-spacing: -.4px; color: #6b6b6b; }
+.tr-ti button.on { color: #fff; }
+.tr-sent { display: block; height: 1px; margin-bottom: -1px; }
+.tr-bar { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 3px 8px; transition: background .15s; }
+.tr-bar.stuck { background: rgba(0,0,0,.93); box-shadow: 0 1px 0 #181818; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.tr-rg { display: flex; }
+.tr-rg button { padding: 9px 12px; font-size: 14px; font-weight: 500; color: #7c7c7c; }
+.tr-rg button.on { color: #fff; font-weight: 600; }
+.tr-fl { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px 9px 12px; font-size: 14px; font-weight: 500; }
+.tr-fl[hidden] { display: none; }
+.tr-fl .tri { color: #fff; }
+/* kartu peringkat pemain */
+.tr-me { position: relative; display: flex; align-items: center; gap: 12px; margin: 4px 17px 14px; padding: 8px 16px 8px 14px; border: 1px solid #2b2b2b; border-radius: 22px; background: rgba(8,8,8,.85); }
+.tr-mm { flex: 1; min-width: 0; }
+.tr-k { display: block; font-size: 13px; line-height: 18px; color: #8a8a8a; }
+.tr-mm > div { display: flex; align-items: center; gap: 4px; line-height: 22px; }
+.tr-mm b { font-size: 15px; font-weight: 700; }
+.tr-of { font-size: 12px; color: #6f6f6f; }
+.tr-x { margin-left: 6px; height: 17px; max-width: 130px; padding: 0 6px; border-radius: 8px; background: rgba(90,169,255,.16); color: #6db3ff; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-mr { display: flex; align-items: center; gap: 12px; flex: none; }
+.tr-mr > b { font-size: 18px; font-weight: 700; }
+.tr-sh { width: 28px; height: 28px; display: grid; place-items: center; color: #fff; }
+.tr-sh svg { width: 22px; height: 22px; }
+/* avatar */
+.tr-av { width: 44px; height: 44px; border-radius: 50%; flex: none; overflow: hidden; display: grid; place-items: center; background: #1a1230; }
+.tr-av.md { width: 43px; height: 43px; }
+.tr-av.lg { width: 54px; height: 54px; }
+.tr-av img, .tr-av > svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+.tr-av img.px, .tr-tk img, .tr-tl img { image-rendering: pixelated; }
+.tr-av.em { background: hsl(var(--h) 38% 15%); }
+.tr-av.em svg { width: 62%; height: 62%; }
+/* baris peringkat */
+.tr-list { padding-bottom: 8px; }
+.tr-row { display: flex; align-items: center; gap: 13px; padding: 8px 17px; min-height: 61px; cursor: pointer; outline: none; }
+.tr-row:active, .tr-row:focus-visible { background: rgba(255,255,255,.05); }
+.tr-row.me { background: rgba(139,92,246,.13); }
+.tr-row.sm { min-height: 54px; padding: 6px 2px; } .tr-row.sm .tr-av { width: 38px; height: 38px; }
+.tr-rk { width: 20px; margin-right: -2px; flex: none; text-align: center; font-size: 14px; font-weight: 500; color: #8a8a8a; font-variant-numeric: tabular-nums; }
+.tr-rk.r1, .tr-rk.r2, .tr-rk.r3 { font-weight: 700; }
+.tr-rk.r1 { color: #f0b03d; } .tr-rk.r2 { color: #aeb8c8; } .tr-rk.r3 { color: #d1834d; }
+.tr-nm { flex: 1; min-width: 0; }
+.tr-n1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tr-n1 b { min-width: 0; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-nm > span { display: block; margin-top: 1px; font-size: 13px; color: #8a8a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-bd { display: inline-flex; flex: none; }
+.tr-you { flex: none; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: rgba(139,92,246,.28); color: #cbb8ff; }
+.tr-rt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.tr-rt > b { font-size: 17.5px; font-weight: 700; letter-spacing: -.2px; }
+/* tumpukan ikon token */
+.tr-tk { --ring: #000; display: inline-flex; align-items: center; height: 17px; border-radius: 9px; }
+.tr-tk.pl { --ring: #1f1f1f; background: #1f1f1f; padding-right: 5px; }
+.tr-tk img { position: relative; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1.5px var(--ring); }
+.tr-tk img + img { margin-left: -1px; }
+.tr-tk em { margin-left: 4px; font-style: normal; font-size: 11px; font-weight: 500; color: #a0a0a0; }
+/* sheet trader / clan / Link X */
+.tr-sh-hd { display: flex; align-items: center; gap: 12px; margin: 2px 0 14px; }
+.tr-sh-hd .nn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tr-sh-hd .nn b { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-sh-hd .nn > span { font-size: 13.5px; color: #8a8a8a; }
+.tr-sh-hd .nn > .tr-cl { display: inline-flex; align-items: center; gap: 5px; color: #bdbdbd; font-size: 12.5px; }
+.tr-cp { flex: none; font-size: 17px; font-weight: 700; }
+.tr-st { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tr-st > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 11px 12px; border: 1px solid #222; border-radius: 14px; background: #111; }
+.tr-st > .tr-big { grid-column: 1 / -1; }
+.tr-st small { font-size: 12px; color: #8a8a8a; }
+.tr-st b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.tr-st .tr-big b { font-size: 24px; letter-spacing: -.3px; }
+.tr-sec { margin: 16px 2px 6px; font-size: 14px; font-weight: 600; color: #8a8a8a; }
+.tr-tl { display: flex; flex-direction: column; margin-bottom: 14px; }
+.tr-tl > div { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid #1c1c1c; }
+.tr-tl img { width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.tr-tl b { font-size: 15px; }
+.tr-tl span { flex: 1; min-width: 0; font-size: 13.5px; color: #8a8a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-tl em { font-style: normal; font-weight: 700; }
+.tr-ml { display: flex; flex-direction: column; margin-bottom: 8px; }
+.tr-p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.45; color: #9a9a9a; }
+.tr-er { min-height: 18px; margin: -6px 0 8px; font-size: 13px; color: var(--dn); }
+/* #app memakai overflow-x:hidden (jadi scroll container, sticky tidak menempel). Di layar Traders diganti clip. */
+#app.x-clip { overflow-x: clip; }

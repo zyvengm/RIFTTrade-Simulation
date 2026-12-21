@@ -9,7 +9,7 @@ Logo: pixel-art makhluk bermahkota ungu (assets/logo.png). Tema: latar hitam, ak
 | S1 | Discover | Watchlist / Hot Searches / Trending; filter chain, umur, sort, filter angka |
 | S2 | Trenches | Feed token: New / Almost bonded / Migrated; kartu token + tombol beli cepat; preset P1-P3, filter launchpad |
 | S3 | Track | Callouts, Friends Feed, Wallet Tracker (Activity/Signal), X Tracker, CopyTrade |
-| S4 | Traders | Leaderboard: Callout God, Top Callers, tab Track/Renames/CopyTrade, filter umur 24H/7D/30D |
+| S4 | Traders | Versi lama: Callout God, Top Callers, tab Track/Renames/CopyTrade, filter umur 24H/7D/30D. **Versi terbaru (dipakai di RIFT)**: judul Traders / Clans, tab rentang 24h / 7d / 30d / All, filter "Everyone", kartu "Your rank" (rank, chip Link X, PnL, share), baris trader (rank berwarna emas/perak/perunggu, avatar, nama, @handle, PnL hijau, tumpukan ikon token + hitungan "+N") |
 | S5 | Portfolio | Profil, Total Assets, Buying Power, tab Positions/Trades/Order/Callouts, share kartu PnL |
 
 ## Layar lain

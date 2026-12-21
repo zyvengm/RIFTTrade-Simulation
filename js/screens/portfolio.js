@@ -3,6 +3,7 @@ import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD } f
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView } from '../chains.js';
+import { moveFundsSheet } from '../movefunds.js';
 
 // Mode PnL (Unrealized / Total Return) disimpan supaya tetap sama setelah refresh.
 const MODE_KEY = 'rift.pnlMode';
@@ -41,7 +42,7 @@ export function mount(root) {
     <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-assets>${I.wallet}<span id="wc">1/1</span>${TRI}</button></div>
     <div class="big"><span id="tot"></span><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
     <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
-    <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-add aria-label="Add funds">${I.plus}</button><button class="ib" data-more aria-label="More">${I.more}</button></div></div>
+    <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-more aria-label="Move funds">${I.more}</button></div></div>
     <div class="tabs pft" id="tt" style="padding-top:0"><button data-t="positions">Positions</button><button data-t="trades">Trades</button><button data-t="order">Order</button><button data-t="callouts">Callouts</button></div>
     <div id="sub" class="pfsub"></div><div id="sum"></div><div id="list"></div>`;
   const $ = (s) => root.querySelector(s);
@@ -52,7 +53,7 @@ export function mount(root) {
     $('#meta').innerHTML = `<span>${I.clock}${fmtAge(avg)} avg.hold</span><span>${I.hex}${ms.trades} trades</span><span>${I.cal}joined ${new Date(S.createdAt).getFullYear()}/${String(new Date(S.createdAt).getMonth() + 1).padStart(2, '0')}</span>`;
     $('#chb').innerHTML = `${chip.icon}${esc(chip.name)}${TRI}`;
     $('#tot').textContent = fmtUsd(inScope ? usd : 0);
-    // Selisih akun = nilai total - modal bersih (modal awal +/- pemindahan lewat Bank), jadi pemindahan bukan profit.
+    // Selisih akun = nilai total - modal bersih (modal awal dikurangi SOL yang dikirim ke trader), jadi pengiriman bukan kerugian.
     const base = S.startBalance * SOL_USD(), d = Math.abs(usd - base) < 0.005 ? 0 : usd - base;
     const pct = base > 0 ? (d / base) * 100 : 0;
     $('#dl').innerHTML = inScope
@@ -140,7 +141,7 @@ export function mount(root) {
     const plain = (label, note, v) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span>${label}<div class="mut" style="font-size:12px">${note}</div></span><b>${fmtUsd(v * SOL_USD())}</b></div>`;
     openSheet(`<div class="sh-t">PnL breakdown</div>
       ${plain('Total assets', 'Buying power + nilai posisi terbuka', equity)}
-      ${plain('Net capital', 'Modal awal +/- pemindahan Bank (bukan profit)', net)}
+      ${plain('Net capital', 'Modal awal dikurangi SOL yang dikirim (bukan profit)', net)}
       ${row('Total PnL', net > 0 ? fmtPct((total / net) * 100) + ' dari modal bersih' : 'Belum ada modal', total, true)}
       ${row('Realized', 'Hasil dari penjualan yang sudah selesai', re)}
       ${row('Unrealized', 'Belum dijual, naik turun mengikuti harga', un)}
@@ -167,7 +168,6 @@ export function mount(root) {
     const p = e.target.closest('[data-ps]'); if (p) { ps = p.dataset.ps; sub(); body(); return; }
     const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); const rr = sell(s.dataset.sell, 100); if (!rr.ok) showToast(rr.err, 'err'); head(); body(); return; }
     const c = e.target.closest('[data-cancel]'); if (c) { cancelOrder(c.dataset.cancel); return; }
-    if (e.target.closest('[data-add]')) { location.hash = '#/bank'; return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-assets]')) return assetsSheet();
     if (e.target.closest('[data-pnl]')) { if (assetViewHasTokens(view)) pnlSheet(); return; }
@@ -175,7 +175,7 @@ export function mount(root) {
     if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) { location.hash = '#/performance'; return; }
     if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers', 'Biggest'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first (follows Unrealized / Total Return)', 'Lowest PnL first (follows Unrealized / Total Return)', 'Largest position value first']);
-    if (e.target.closest('[data-more]')) return selectSheet('More', ['Bank account', 'Reset account', 'Cancel'], '', (v) => { if (v === 'Bank account') location.hash = '#/bank'; if (v === 'Reset account') location.hash = '#/settings'; });
+    if (e.target.closest('[data-more]')) return moveFundsSheet();
   });
   head(); sub(); body();
   return { tick: () => { head(); if (tab === 'positions' && ps === 'open') body(); }, state: () => { head(); sub(); body(); } };

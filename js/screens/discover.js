@@ -1,5 +1,5 @@
 // S1 Discover: Watchlist / Hot Searches / Trending (tata letak mengikuti referensi).
-// Atas: avatar + search + gift + bell, saldo + tombol Bank, banner carousel.
+// Atas: avatar + search + gift + bell, saldo, banner carousel.
 // Watchlist: chip chain, All / Default, edit; chip timeframe, sort, filter; kolom Age/Liq, Vol/TXs, MC/1h%.
 import { S, listTokens, portfolio, SOL_USD, toggleWatch } from '../engine.js';
 import { I, LOGO, userAvatar, emptyState, selectSheet, showToast } from '../ui.js';
@@ -18,7 +18,6 @@ const SLIDES = [
   ['Your 2026 Recap is here', 'Replay your year in trades', '#/performance'],
   ['Daily rewards', 'Spin the wheel and claim credits', '#/rewards'],
   ['Start cooking', 'Launch your own simulated coin', '#/cooking'],
-  ['Move your funds', 'Bank and Buying Power', '#/bank'],
 ];
 const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="dc-ar"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 const caret = I.chevD;
@@ -32,7 +31,7 @@ export function mount(root) {
       <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker" value="" autocomplete="off"></div>
       <button class="ib" data-go="#/rewards" aria-label="Rewards">${I.gift}</button>
       <button class="ib" data-bell aria-label="Notifications">${I.bell}</button></div>
-    <div class="dc-bal"><b id="bal"></b><button class="dc-dep" data-go="#/bank">Bank</button></div>
+    <div class="dc-bal"><b id="bal"></b></div>
     <div class="dc-ban"><div class="dc-sl" id="sl">${SLIDES.map(([t, s, go]) => `<div class="dc-s" data-go="${go}" role="button"><div><b>${t}</b><span>${s}</span></div><img src="${LOGO}" alt=""></div>`).join('')}</div>
       <div class="dc-dots" id="dots">${SLIDES.map(() => '<i></i>').join('')}</div></div>
     <div class="tabs dc-t" id="tt"><button data-t="watch">Watchlist</button><button data-t="hot">Hot Searches</button><button data-t="trending">Trending</button></div>

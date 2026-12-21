@@ -1,8 +1,9 @@
 // Bank: akun virtual (USD). Registrasi 2 langkah, login, kartu, deposit, pindah ke Buying Power, withdraw, kirim, riwayat.
-import { S, bots, SOL_USD, solSource, bankFund, bankWithdraw, bankSend, bankAuthorize } from '../engine.js';
+import { S, SOL_USD, solSource, bankFund, bankWithdraw, bankSend, bankAuthorize } from '../engine.js';
 import { isRegistered, isUnlocked, register, login, lock, checkPin, changePin, validate } from '../auth.js';
 import { I, LOGO, openSheet, closeSheet, showToast, avatar } from '../ui.js';
 import { esc } from '../util.js';
+import { sendToSheet } from '../sendto.js';
 
 const fmtUsd = (n) => '$' + (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtSol = (n) => (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -149,7 +150,7 @@ export function mount(root) {
       <div class="bk-hrow"><h3>Transactions</h3><div class="bk-f">${[['all', 'All'], ['in', 'In'], ['out', 'Out']].map(([k, l]) => `<button data-f="${k}" class="${flt === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${rows || `<div class="bk-empty"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#3a3a3a" stroke-width="2.500" stroke-linecap="round"><rect x="12" y="8" width="40" height="48" rx="6"/><path d="M22 22h20M22 31h20M22 40h11"/><circle cx="46" cy="46" r="9" fill="#121212" stroke="#8b5cf6"/><path d="M46 42v8M42 46h8" stroke="#8b5cf6"/></svg>
         <b>${b.txs.length ? 'Nothing in this view' : 'No transactions yet'}</b><span>${b.txs.length ? 'Try another filter.' : 'Move some SOL from Buying Power to start saving profits here.'}</span></div>`}`;
-    // dari Move Funds di Portfolio: langsung buka sheet jumlah yang diminta
+    // dari Move Funds di Portfolio: langsung buka sheet yang diminta
     const pend = takePending();
     if (pend) setTimeout(() => act(pend), 0);
   }
@@ -198,10 +199,11 @@ export function mount(root) {
     } else if (a === 'withdraw') {
       amountSheet({ title: 'Move to bank', icon: B.down, desc: `Buying Power: ${fmtUsd(bpUsd())}. Keep part of your funds safe from trading.`, avail: bpUsd(), cta: 'Move to bank', hint: (v) => `Uses ≈ ${fmtSol(v / px)} SOL`, run: (v) => bankWithdraw(v) });
     } else if (a === 'send') {
-      amountSheet({ title: 'Send to a user', icon: B.send, desc: `Bank balance: ${fmtUsd(S.bank.usd)}. Pick a trader or type a handle.`, avail: S.bank.usd, cta: 'Send',
-        extra: `<div class="field"><span>@</span><input id="to" list="hl" placeholder="handle" autocapitalize="off" autocomplete="off"><datalist id="hl">${bots.map((b) => `<option value="${esc(b.handle)}">`).join('')}</datalist></div>
+      // langkah 1: pilih penerima ("Send to"), langkah 2: jumlah + PIN
+      sendToSheet((handle) => amountSheet({ title: 'Send to @' + esc(handle), icon: B.send, desc: `Bank balance: ${fmtUsd(S.bank.usd)}.`, avail: S.bank.usd, cta: 'Send',
+        extra: `<div class="field"><span>@</span><input id="to" value="${esc(handle)}" readonly aria-label="Recipient"></div>
           <div class="field"><input id="nt" maxlength="60" placeholder="Note (optional)"></div>`,
-        run: (v, sh) => bankSend(sh.querySelector('#to').value, v, sh.querySelector('#nt').value) });
+        run: (v, sh) => bankSend(sh.querySelector('#to').value, v, sh.querySelector('#nt').value) }));
     }
   }
 

@@ -10,7 +10,6 @@ import * as token from './screens/token.js';
 import * as cooking from './screens/cooking.js';
 import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
-import * as bank from './screens/bank.js';
 import * as performance from './screens/performance.js';
 import * as admin from './screens/admin.js';
 import { loadSolPrice } from './price.js';
@@ -19,7 +18,7 @@ import * as profile from './screens/profile.js';
 import * as login from './screens/login.js';
 import * as cloud from './cloud.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, bank, profile, performance, admin, login };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, admin, login };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const app = document.getElementById('app');
 const view = document.getElementById('view');
@@ -28,10 +27,10 @@ const detailEl = document.getElementById('detail');
 const DESK = window.matchMedia('(min-width: 1100px)'); // layout desktop: sidebar + daftar + panel detail (css/desktop.css)
 const PH = '<div class="dph">' + emptyState('Select a token to open its chart and trade') + '</div>';
 let cur = null, curName = '', det = null, base = 'trenches'; // cur = layar di kolom tengah, det = token di panel kanan, base = tab terakhir
-const EXTRA = [['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift], ['bank', 'Bank', I.wallet]];
+const EXTRA = [['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift]];
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'bank', 'profile', 'performance', 'admin', 'login'].includes(active);
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'admin', 'login'].includes(active);
   nav.classList.toggle('mhide', hide); // disembunyikan hanya di ponsel; di desktop sidebar selalu tampil
   view.classList.toggle('nonav', hide);
   nav.innerHTML = '<div class="brand"><img src="' + LOGO + '" alt="">RIFT</div>'

@@ -1,4 +1,4 @@
-// Admin (mode lokal): statistik, pemain, parameter game, buku besar bank, log aktivitas.
+// Admin (mode lokal): statistik, pemain, parameter game, riwayat pengiriman, log aktivitas.
 // PENTING: game ini tanpa server, jadi panel ini hanya melihat/mengatur data di perangkat ini.
 // Untuk admin lintas pemain diperlukan backend (lihat replica/schema.sql + Supabase).
 import { S, bots, tokens, resetAccount, save, SOL_USD, solSource, portfolio, myStats } from '../engine.js';
@@ -53,7 +53,8 @@ export function mount(root) {
     const p = portfolio(), ms = myStats(), px = SOL_USD();
     if (tab === 'overview') {
       const vol = S.trades.reduce((x, t) => x + t.sol, 0) * px;
-      const cards = [['Players (this device)', 1], ['Simulated traders', bots.length], ['Live tokens', tokens.size], ['Trades', S.trades.length], ['Volume', usd(vol)], ['Bank balance', usd(S.bank.usd)], ['SOL price', usd(px) + ' · ' + solSource()], ['Account status', S.banned ? 'Suspended' : 'Active']];
+      const sent = S.sent.reduce((x, t) => x + t.sol, 0);
+      const cards = [['Players (this device)', 1], ['Simulated traders', bots.length], ['Live tokens', tokens.size], ['Trades', S.trades.length], ['Volume', usd(vol)], ['SOL sent to traders', sol(sent)], ['SOL price', usd(px) + ' · ' + solSource()], ['Account status', S.banned ? 'Suspended' : 'Active']];
       return `<div class="ad-grid">${cards.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
         <p class="pm-note">Admin only sees this browser's data. A shared player list needs a server (Supabase).</p>`;
     }
@@ -68,10 +69,10 @@ export function mount(root) {
       return `<form class="bk-form" id="pf" novalidate>${f('startBalance', 'Starting capital (SOL)', '0.1', 'Applies to new or reset accounts')}${f('solUsd', 'Backup SOL price (USD)', '1', 'Used only when the live price is unavailable')}${f('maxTokens', 'Max tokens in market', '1', 'Applies after reload')}${f('tickMs', 'Simulation tick (ms)', '50', 'Applies after reload')}
         <div class="bk-er" id="er" role="alert"></div><button class="btn w" type="submit">Save parameters</button><button class="btn w" type="button" data-defaults style="margin-top:10px;background:#1c1c1c;color:#fff">Restore defaults</button></form>`;
     }
-    if (tab === 'bank') {
-      const rows = S.bank.txs;
-      return `<div class="ad-bar"><span class="mut">${rows.length} transactions · bank ${usd(S.bank.usd)}${S.bank.profile ? ' · ' + esc(S.bank.profile.name) : ' · no bank account'}</span><button class="btn sm" data-csv ${rows.length ? '' : 'disabled'}>Export CSV</button></div>
-        ${rows.length ? rows.map((t) => `<div class="ad-row"><div><b>${t.type}${t.to ? ' → @' + esc(t.to) : ''}</b><small>${when(t.ts)}${t.note ? ' · ' + esc(t.note) : ''}</small></div><div class="ad-amt ${t.usd > 0 ? 'up' : ''}">${t.usd > 0 ? '+' : '-'}${usd(Math.abs(t.usd))}<small>bal ${usd(t.bal)}</small></div></div>`).join('') : '<div class="bk-empty"><b>No bank transactions</b></div>'}`;
+    if (tab === 'transfers') {
+      const rows = S.sent, total = rows.reduce((x, t) => x + t.sol, 0);
+      return `<div class="ad-bar"><span class="mut">${rows.length} transfers · ${sol(total)} SOL sent</span><button class="btn sm" data-csv ${rows.length ? '' : 'disabled'}>Export CSV</button></div>
+        ${rows.length ? rows.map((t) => `<div class="ad-row"><div><b>send → @${esc(t.to)}</b><small>${when(t.ts)}${t.note ? ' · ' + esc(t.note) : ''}</small></div><div class="ad-amt">-${sol(t.sol)} SOL<small>${usd(t.sol * px)}</small></div></div>`).join('') : '<div class="bk-empty"><b>No transfers</b></div>'}`;
     }
     const a = load() || { log: [] };
     return (a.log || []).length ? a.log.map((l) => `<div class="ad-row"><div><b>${esc(l.msg)}</b><small>${when(l.ts)}</small></div></div>`).join('') : '<div class="bk-empty"><b>No activity yet</b></div>';
@@ -81,7 +82,7 @@ export function mount(root) {
     const a = load();
     root.innerHTML = `${head(`<button class="bk-lockb" data-out>${I.back.replace('<svg', '<svg style="transform:rotate(180deg)"')}Sign out</button>`)}
       <div class="ad-who">Signed in as <b>${esc(a.name)}</b></div>
-      <div class="ad-tabs" role="tablist">${[['overview', 'Overview'], ['players', 'Players'], ['params', 'Parameters'], ['bank', 'Bank'], ['log', 'Log']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="ad-tabs" role="tablist">${[['overview', 'Overview'], ['players', 'Players'], ['params', 'Parameters'], ['transfers', 'Transfers'], ['log', 'Log']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="ad-body">${sections()}</div>`;
     const pf = root.querySelector('#pf');
     if (pf) pf.onsubmit = (e) => {
@@ -101,12 +102,12 @@ export function mount(root) {
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; return drawMain(); }
     if (e.target.closest('[data-out]')) { logit('Signed out'); setOk(false); return draw(); }
-    if (e.target.closest('[data-ban]')) { const to = !S.banned; return confirmSheet(to ? 'Ban player?' : 'Unban player?', to ? `Suspend ${esc(S.handle)}: trading and bank moves will be blocked.` : `Restore access for ${esc(S.handle)}.`, to ? 'Ban' : 'Unban', () => { S.banned = to; save(); logit((to ? 'Banned ' : 'Unbanned ') + S.handle); drawMain(); }); }
-    if (e.target.closest('[data-reset]')) return confirmSheet('Reset player?', `This erases ${esc(S.handle)}'s positions, trades and bank account, and restores the starting capital.`, 'Reset', () => { const h = S.handle; resetAccount(); logit('Reset player ' + h); showToast('Player reset', 'ok'); drawMain(); });
+    if (e.target.closest('[data-ban]')) { const to = !S.banned; return confirmSheet(to ? 'Ban player?' : 'Unban player?', to ? `Suspend ${esc(S.handle)}: trading and transfers will be blocked.` : `Restore access for ${esc(S.handle)}.`, to ? 'Ban' : 'Unban', () => { S.banned = to; save(); logit((to ? 'Banned ' : 'Unbanned ') + S.handle); drawMain(); }); }
+    if (e.target.closest('[data-reset]')) return confirmSheet('Reset player?', `This erases ${esc(S.handle)}'s positions, trades and transfer history, and restores the starting capital.`, 'Reset', () => { const h = S.handle; resetAccount(); logit('Reset player ' + h); showToast('Player reset', 'ok'); drawMain(); });
     if (e.target.closest('[data-defaults]')) { try { localStorage.removeItem(ADMIN_CFG_KEY); } catch (x) { /* abaikan */ } logit('Parameters restored to defaults'); showToast('Defaults restored. Reload to apply', 'ok'); return; }
     if (e.target.closest('[data-csv]')) {
-      const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = [['time', 'type', 'usd', 'balance', 'to', 'note'], ...S.bank.txs.map((t) => [new Date(t.ts).toISOString(), t.type, t.usd, t.bal, t.to || '', t.note || ''])];
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'rift-bank-transactions.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); logit('Exported bank CSV');
+      const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = [['time', 'to', 'sol', 'note'], ...S.sent.map((t) => [new Date(t.ts).toISOString(), t.to, t.sol, t.note || ''])];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'rift-transfers.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); logit('Exported transfers CSV');
     }
   });
   draw();
