@@ -14,6 +14,7 @@ function loadCss() {
 }
 
 const I = {
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
@@ -38,9 +39,9 @@ export function mount(root) {
         </div>
         ${up ? field('un', 'Username (3-24 letters, numbers or _)', 'text', I.user, 'autocomplete="username" maxlength="24"') : ''}
         ${field('em', 'Email', 'email', I.mail, 'autocomplete="email"')}
-        ${field('pw', 'Password (at least 8 characters)', 'password', I.lock, `autocomplete="${up ? 'new-password' : 'current-password'}"`, `<button type="button" class="lg-eye" data-eye aria-label="Show password">${I.eye}</button>`)}
+        ${field('pw', 'Password (min. 8 characters)', 'password', I.lock, `autocomplete="${up ? 'new-password' : 'current-password'}"`, `<button type="button" class="lg-eye" data-eye aria-label="Show password">${I.eye}</button>`)}
         <div class="lg-er" id="er" role="alert">${esc(msg)}</div>
-        <button class="lg-btn lg-go" id="go" type="submit">${up ? 'Create account' : 'Sign in'} <span aria-hidden="true">&rarr;</span></button>
+        <button class="lg-btn lg-go" id="go" type="submit">${up ? 'Create account' : 'Sign in'} ${I.arrow}</button>
         <button class="lg-btn lg-alt" type="button" data-mode>${up ? 'I already have an account' : 'Create a new account'}</button>
         <div class="lg-or">or</div>
         <button class="lg-btn lg-off" type="button" data-offline>${I.pad}Play offline (saved on this device only)</button>
