@@ -10,7 +10,7 @@ Tidak ada dana asli, tidak ada koneksi blockchain.
 - **Discover**: Watchlist, Hot Searches, Trending, filter umur / market cap / urutan, pencarian
 - **Token detail**: chart candle (1s-1m), indikator MA / EMA / BOLL / RSI, audit token, transaksi terbaru, price alert
 - **Trade**: market buy/sell dengan slippage, fee, tip; limit order (buy dip, take profit, stop loss)
-- **Traders**: leaderboard Top Callers dan Top PnL (kamu ikut diranking), CopyTrade otomatis
+- **Traders**: papan peringkat PnL (24h / 7d / 30d / All) dengan kartu "Your rank", filter Everyone / Following / Copying, tab Clans, dan tautan label X. Ketuk trader untuk Follow, CopyTrade otomatis, dan statistiknya (win rate, avg multiple, token terbaik). PnL bot di-skala untuk modal 5 SOL dan berganti urutan tiap hari (UTC); kamu ikut diranking dari PnL realized-mu
 - **Track**: Callouts, Friends Feed, Wallet Tracker
 - **Portfolio**: total aset, posisi, riwayat trade, order, alert, kartu PnL untuk dibagikan
 - **Cooking**: luncurkan token sendiri dan dapat creator rewards

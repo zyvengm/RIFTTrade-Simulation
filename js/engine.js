@@ -447,13 +447,7 @@ export function myStats() {
   const wins = closed.filter((t) => t.pnl > 0).length;
   return { trades: S.trades.length, wins, winRate: closed.length ? (wins / closed.length) * 100 : 0, realizedSol: S.realized };
 }
-export function leaderboard(range = '24H') {
-  const me = { id: 'me', handle: S.handle, hue: 280, me: true, pnl: S.realized * SOL(), win: myStats().winRate / 100, tr: S.trades.length };
-  const rows = bots.map((b) => ({ ...b, pnl: b.pnl[range] * 1000 / 7 }));
-  rows.push(me);
-  rows.sort((a, b) => b.pnl - a.pnl);
-  return rows;
-}
+// Papan peringkat (PnL per rentang, clan) ada di js/leaders.js.
 
 // ---------- Loop ----------
 let timer = null, tickN = 0;
