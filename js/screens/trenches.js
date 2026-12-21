@@ -1,6 +1,7 @@
 // S2 Trenches: feed token New / Almost bonded / Migrated + beli cepat (tata letak mengikuti referensi).
 import { S, listTokens } from '../engine.js';
 import { I, tokenCard, emptyState, showToast } from '../ui.js';
+import { newCard } from './card-new.js';
 import { presetSheet, filterSheet, quickSheet } from '../sheets.js';
 
 let tab = 'new', paused = false, muted = false, pads = [];
@@ -26,7 +27,7 @@ export function mount(root) {
     if (paused) return;
     const rows = listTokens((t) => (tab === 'new' ? t.status === 'new' && !t.rugged : tab === 'almost' ? t.status === 'almost' && !t.rugged : t.status === 'migrated' && !t.rugged) && (!pads.length || pads.includes(t.launchpad)))
       .sort((a, b) => (tab === 'migrated' ? b.vol - a.vol : b.born - a.born)).slice(0, 40);
-    list.innerHTML = rows.length ? rows.map(tokenCard).join('') : emptyState('Waiting for tokens...');
+    list.innerHTML = rows.length ? rows.map(tab === 'new' ? newCard : tokenCard).join('') : emptyState('Waiting for tokens...');
   }
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; bar(); draw(); return; }

@@ -1,0 +1,15 @@
+/* Kartu tab New di Trenches */
+.tk.nw { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; padding: 14px 16px; }
+.nw .ring { align-self: start; padding: 3px; border-radius: 16px; background: conic-gradient(from 180deg, var(--up) var(--p), var(--s3) 0); }
+.nw .av { width: 66px; height: 66px; border: 3px solid #000; border-radius: 13px; box-shadow: none; }
+.nw .av img { border-radius: 10px; }
+.nw .av .cb { border: 2px solid var(--up); width: 22px; height: 22px; }
+.nw .av .cb i { width: 12px; height: 12px; }
+.nw .ics { background: var(--s2); border-radius: 14px; padding: 4px 10px; gap: 11px; }
+.nw .age { color: var(--up); }
+.nw .crown, .nw .crown svg { color: var(--warn); }
+.nw .l4 { grid-column: 1 / -1; margin-top: 12px; gap: 8px; }
+.nw .sts { font-size: 13px; gap: 8px; }
+.nw .sts svg { width: 14px; height: 14px; }
+.nw .qb { min-width: 80px; justify-content: center; }
+@media (max-width: 370px) { .tk.nw { padding: 12px 10px; column-gap: 10px; } .nw .av { width: 54px; height: 54px; } .nw .sts { font-size: 12px; gap: 6px; } .nw .qb { min-width: 62px; } }
