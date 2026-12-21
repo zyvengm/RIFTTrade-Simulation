@@ -2,9 +2,10 @@
 import { S, callouts, tokens, listTokens, bots } from '../engine.js';
 import { I, avatar, userAvatar, emptyState, selectSheet, hashStr } from '../ui.js';
 import { presetSheet, quickSheet } from '../sheets.js';
+import { selectChainsSheet, allChainIds, chainFilterLabel } from '../chainfilter.js';
 import { fmtUsd, fmtAge, cls, esc } from '../util.js';
 
-let tab = 'callouts', sub = 'activity', order = 'Latest';
+let tab = 'callouts', sub = 'activity', order = 'Latest', chains = allChainIds();
 export function mount(root) {
   root.innerHTML = `<div class="hd"><div class="tabs" id="tt"><button data-t="callouts">Callouts</button><button data-t="friends">Friends Feed</button><button data-t="wallet">Wallet Tracker</button></div><button class="ib">${I.search}</button></div><div id="body"></div>`;
   const body = root.querySelector('#body');
@@ -20,9 +21,10 @@ export function mount(root) {
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     if (tab === 'callouts' || tab === 'friends') {
       let rows = tab === 'friends' ? callouts.filter((c) => S.follow.includes(c.bot) || S.copy[c.bot]) : callouts.slice();
+      if (!chains.includes('solana')) rows = []; // semua token simulasi ada di Solana
       if (order === 'Oldest') rows.reverse();
-      body.innerHTML = `<div class="tb"><button class="pill">${I.globe.replace('<svg', '<svg width="18" height="18"')}All ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><button class="pill" data-ord>${order} ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><span class="sp"></span><button class="pill sq">${I.scan}</button><button class="pill sq">${I.filter}</button></div>` +
-        (rows.length ? rows.slice(0, 25).map(post).join('') : emptyState(tab === 'friends' ? 'Follow traders on the Traders tab to fill your feed' : 'No Data'));
+      body.innerHTML = `<div class="tb"><button class="pill" data-chains>${I.globe.replace('<svg', '<svg width="18" height="18"')}${chainFilterLabel(chains)} ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><button class="pill" data-ord>${order} ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><span class="sp"></span><button class="pill sq">${I.scan}</button><button class="pill sq">${I.filter}</button></div>` +
+        (rows.length ? rows.slice(0, 25).map(post).join('') : emptyState(tab === 'friends' && chains.includes('solana') ? 'Follow traders on the Traders tab to fill your feed' : 'No Data'));
     } else {
       const ev = [];
       for (const t of listTokens()) for (const f of t.feed.slice(0, 5)) if (f.usd > (sub === 'signal' ? 900 : 350)) ev.push({ t, f });
@@ -36,6 +38,7 @@ export function mount(root) {
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; draw(); return; }
     const s = e.target.closest('[data-sub]'); if (s) { sub = s.dataset.sub; draw(); return; }
+    if (e.target.closest('[data-chains]')) return selectChainsSheet(chains, (v) => { chains = v; draw(); });
     if (e.target.closest('[data-ord]')) return selectSheet('Order', ['Latest', 'Oldest'], order, (v) => { order = v; draw(); });
     if (e.target.closest('[data-q]')) return quickSheet(draw);
     if (e.target.closest('[data-pp]')) { S.preset = (S.preset + 1) % 3; draw(); return; }
