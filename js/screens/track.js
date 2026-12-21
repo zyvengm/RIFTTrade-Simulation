@@ -1,21 +1,28 @@
 // S3 Track: Callouts, Friends Feed, Wallet Tracker (Activity / Signal).
 import { S, callouts, tokens, listTokens, bots } from '../engine.js';
-import { I, avatar, userAvatar, emptyState, selectSheet, hashStr } from '../ui.js';
+import { I, avatar, userAvatar, emptyState, selectSheet, hashStr, DEFAULT_PFP } from '../ui.js';
 import { presetSheet, quickSheet } from '../sheets.js';
 import { selectChainsSheet, allChainIds, chainFilterLabel } from '../chainfilter.js';
 import { fmtUsd, fmtAge, cls, esc } from '../util.js';
 
 let tab = 'callouts', sub = 'activity', order = 'Latest', chains = allChainIds();
+// Like hanya berlaku selama halaman terbuka: callout dibuat ulang (id baru) setiap aplikasi dimuat.
+const liked = new Set();
+const CALLBACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 011 1v11a1 1 0 01-1 1h-4l-3 3-3-3H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M11 8l-2.500 2.500L11 13M9 10.500h4.500a2 2 0 012 2"/></svg>';
+const likeInner = (on) => on
+  ? `${I.heart.replace('fill="none"', 'fill="currentColor"')}<span>1</span><span class="co-me">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}</span>`
+  : I.heart;
 export function mount(root) {
   root.innerHTML = `<div class="hd"><div class="tabs" id="tt"><button data-t="callouts">Callouts</button><button data-t="friends">Friends Feed</button><button data-t="wallet">Wallet Tracker</button></div><button class="ib">${I.search}</button></div><div id="body"></div>`;
   const body = root.querySelector('#body');
   const post = (c) => {
     const t = tokens.get(c.tokenId); const mc = t ? t.mc : c.mc0; const g = mc / c.mc0 - 1;
     const pos = 100 + (hashStr(c.id) % 900); const bot = bots.find((b) => b.id === c.bot) || { handle: c.handle, hue: c.hue };
-    return `<div class="post" ${t ? `data-open="${t.id}"` : ''}>${userAvatar(bot, 'round s')}<div class="bd"><div class="who"><div><b>${esc(c.handle)}</b><span>@${esc(c.handle.toLowerCase().replace(/\W/g, ''))}</span></div><span>${fmtAge(Date.now() - c.ts)}</span></div>
+    const on = liked.has(c.id);
+    return `<div class="post co" ${t ? `data-open="${t.id}"` : ''}>${userAvatar(bot, 'round s')}<div class="bd"><div class="who"><div><b>${esc(c.handle)}</b><span>@${esc(c.handle.toLowerCase().replace(/\W/g, ''))}</span></div><span>${fmtAge(Date.now() - c.ts)}</span></div>
       <p>${esc(c.text)} <b class="pri">$${esc(c.sym)}</b></p>
-      <div class="pc">${t ? avatar(t, 'xs') : ''}<div class="a"><b>${esc(c.sym)}</b><span>${t ? fmtAge(Date.now() - t.born) : ''}</span><div>MC <b>${fmtUsd(mc)}</b></div></div><div class="p">Position<b>${fmtUsd(pos)}</b></div><div class="p">PnL<b class="${cls(g)}">${g >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pos * g))}</b></div></div>
-      <div class="acts"><span>${I.heart}</span><span>${I.repeat}Callback</span></div></div></div>`;
+      <div class="co-card">${t ? avatar(t) : ''}<div class="co-name"><div><b>${esc(c.sym)}</b><span>${t ? fmtAge(Date.now() - t.born) : ''}</span></div><div class="co-mc">MC <b>${fmtUsd(mc)}</b></div></div><div class="co-col">Position<b>${fmtUsd(pos)}</b></div><div class="co-col">PnL<b class="${cls(g)}">${g >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pos * g))}</b></div></div>
+      <div class="co-acts"><button type="button" class="co-like ${on ? 'on' : ''}" data-like="${c.id}" aria-label="Like" aria-pressed="${on}">${likeInner(on)}</button><span class="co-back">${CALLBACK}Callback</span></div></div></div>`;
   };
   function draw() {
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
@@ -36,6 +43,14 @@ export function mount(root) {
     }
   }
   root.addEventListener('click', (e) => {
+    const like = e.target.closest('[data-like]');
+    if (like) {
+      const id = like.dataset.like, on = !liked.has(id);
+      on ? liked.add(id) : liked.delete(id);
+      like.classList.toggle('on', on); like.setAttribute('aria-pressed', on); like.innerHTML = likeInner(on);
+      e.stopPropagation(); // jangan ikut membuka halaman token
+      return;
+    }
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; draw(); return; }
     const s = e.target.closest('[data-sub]'); if (s) { sub = s.dataset.sub; draw(); return; }
     if (e.target.closest('[data-chains]')) return selectChainsSheet(chains, (v) => { chains = v; draw(); });
