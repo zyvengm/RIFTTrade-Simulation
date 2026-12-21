@@ -47,7 +47,7 @@ It can be hosted as-is on GitHub Pages or Vercel (root folder).
 ## Connect your own Supabase project (optional)
 Offline mode works without any backend. To enable cloud accounts:
 
-1. Create a Supabase project and apply the schema (tables for config, accounts, balances, ledger, positions and trades, plus the `rift_init_account`, `rift_buy`, `rift_sell` and `rift_leaderboard` functions, with Row Level Security on every table).
+1. Create a Supabase project and apply the SQL files in `supabase/migrations/` in filename order (SQL Editor, or `supabase db push`). They create the `rift_*` tables with Row Level Security and the `rift_init_account`, `rift_buy`, `rift_sell` and `rift_leaderboard` functions.
 2. Put the project URL and the **publishable** key in `js/config.js` (`supabaseUrl`, `supabaseAnonKey`). Never put a `service_role` key in client code.
 3. In Supabase Auth settings, add your site URL (for example your Vercel domain) to the redirect URLs, and decide whether email confirmation is required.
 
@@ -64,7 +64,6 @@ js/cloud.js         Supabase auth and account sync
 js/chart.js         candle chart (canvas)
 js/screens/*.js     one file per screen
 assets/login/       login artwork (WebP)
-replica/            early recon notes and a legacy schema draft
+supabase/migrations/ database schema used by cloud accounts
+replica/            early recon notes
 ```
-
-`replica/schema.sql` is an early draft and is not the schema used by cloud accounts.
