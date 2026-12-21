@@ -61,7 +61,7 @@ function profile(b, i, dn) {
   return {
     id: b.id, bot: b, name: b.handle, tag: '@' + slug + TAGS[Math.floor(tagPick * TAGS.length)], hue: b.hue,
     mark: markPick < 0.22 ? MARKS[Math.floor((markPick / 0.22) * MARKS.length)] : '',
-    clan: inClan ? Math.floor(clanPick * CLANS.length) : -1,
+    clan: inClan ? Math.floor(clanPick * CLANS.length) : -1, cap,
     p: { '24h': p24, '7d': p7, '30d': p30, All: pAll }, n, w, tk, fav,
   };
 }
@@ -72,6 +72,9 @@ function people() {
   if (cache.key !== key) cache = { key, list: bots.map((b, i) => profile(b, i, dn)) };
   return cache.list;
 }
+
+// Data satu trader simulasi (dipakai halaman profil). PnL per rentang = angka yang sama dengan di papan.
+export const person = (id) => people().find((p) => p.id === id);
 
 // Posisi pemain: PnL realized dalam rentang (USD, harga SOL sesi ini) + token yang pernah ia trade.
 export function mine(range) {

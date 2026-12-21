@@ -19,7 +19,7 @@ export function mount(root) {
     const t = tokens.get(c.tokenId); const mc = t ? t.mc : c.mc0; const g = mc / c.mc0 - 1;
     const pos = 100 + (hashStr(c.id) % 900); const bot = bots.find((b) => b.id === c.bot) || { handle: c.handle, hue: c.hue };
     const on = liked.has(c.id);
-    return `<div class="post co" ${t ? `data-open="${t.id}"` : ''}>${userAvatar(bot, 'round s')}<div class="bd"><div class="who"><div><b>${esc(c.handle)}</b><span>@${esc(c.handle.toLowerCase().replace(/\W/g, ''))}</span></div><span>${fmtAge(Date.now() - c.ts)}</span></div>
+    return `<div class="post co" ${t ? `data-open="${t.id}"` : ''}><span class="tp-link"${bot.id ? ` data-trader="${bot.id}" role="link" tabindex="0" aria-label="Open profile"` : ''}>${userAvatar(bot, 'round s')}</span><div class="bd"><div class="who"><div><b>${esc(c.handle)}</b><span>@${esc(c.handle.toLowerCase().replace(/\W/g, ''))}</span></div><span>${fmtAge(Date.now() - c.ts)}</span></div>
       <p>${esc(c.text)} <b class="pri">$${esc(c.sym)}</b></p>
       <div class="co-card">${t ? avatar(t) : ''}<div class="co-name"><div><b>${esc(c.sym)}</b><span>${t ? fmtAge(Date.now() - t.born) : ''}</span></div><div class="co-mc">MC <b>${fmtUsd(mc)}</b></div></div><div class="co-col">Position<b>${fmtUsd(pos)}</b></div><div class="co-col">PnL<b class="${cls(g)}">${g >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pos * g))}</b></div></div>
       <div class="co-acts"><button type="button" class="co-like ${on ? 'on' : ''}" data-like="${c.id}" aria-label="Like" aria-pressed="${on}">${likeInner(on)}</button><span class="co-back">${CALLBACK}Callback</span></div></div></div>`;

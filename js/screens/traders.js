@@ -30,7 +30,7 @@ const emblem = (c, px = 18) => `<svg class="tr-em" width="${px}" height="${px}" 
 const DECO = '<svg class="tr-deco" viewBox="0 0 200 80" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-dasharray="0 8" aria-hidden="true"><path d="M2 76H30V60H58V44H88V30H118V18H150V6H198"/><path opacity=".4" d="M34 78H62V66H92V50H122V36H152V24H184V12H198"/></svg>';
 const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.500M8 7.200l4-3.700 4 3.700"/><path d="M5 12v6.500A2.500 2.500 0 007.500 21h9a2.500 2.500 0 002.500-2.500V12"/></svg>';
 
-const avatarOf = (r, k = '') => `<span class="tr-av ${k}">${r.me ? (S.avatar ? `<img src="${esc(S.avatar)}" alt="">` : DEFAULT_PFP) : `<img class="px" src="${pixelSrc(hashStr(r.name), r.hue)}" alt="">`}</span>`;
+const avatarOf = (r, k = '') => `<span class="tr-av ${k}"${r.me ? '' : ` data-trader="${r.id}" role="link" tabindex="0" aria-label="Open ${esc(r.name)}'s profile"`}>${r.me ? (S.avatar ? `<img src="${esc(S.avatar)}" alt="">` : DEFAULT_PFP) : `<img class="px" src="${pixelSrc(hashStr(r.name), r.hue)}" alt="">`}</span>`;
 
 function stack(r) {
   const shown = r.fav.slice(0, Math.min(3, r.toks)), more = Math.min(100, r.toks - shown.length);

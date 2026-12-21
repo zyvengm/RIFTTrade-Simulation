@@ -1,6 +1,6 @@
 // Router + shell RIFT.
 import * as E from './engine.js';
-import { I, showToast, LOGO, emptyState } from './ui.js';
+import { I, showToast, LOGO, emptyState, closeSheet } from './ui.js';
 import * as discover from './screens/discover.js';
 import * as trenches from './screens/trenches.js';
 import * as track from './screens/track.js';
@@ -11,13 +11,14 @@ import * as cooking from './screens/cooking.js';
 import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
 import * as performance from './screens/performance.js';
+import * as trader from './screens/trader.js';
 import { loadSolPrice } from './price.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
 import * as login from './screens/login.js';
 import * as cloud from './cloud.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, login };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, login, trader };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const app = document.getElementById('app');
 const view = document.getElementById('view');
@@ -29,11 +30,11 @@ let cur = null, curName = '', det = null, base = 'trenches'; // cur = layar di k
 const EXTRA = [['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift]];
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'login'].includes(active);
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'login', 'trader'].includes(active);
   nav.classList.toggle('mhide', hide); // disembunyikan hanya di ponsel; di desktop sidebar selalu tampil
   view.classList.toggle('nonav', hide);
   nav.innerHTML = '<div class="brand"><img src="' + LOGO + '" alt="">RIFT</div>'
-    + TABS.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('')
+    + TABS.map(([k, l]) => `<a href="#/${k}" class="${k === (active === 'trader' ? 'traders' : active) ? 'on' : ''}">${I[k]}<span>${l}</span></a>`).join('')
     + '<span class="sp"></span>'
     + EXTRA.map(([k, l, ic]) => `<a href="#/${k}" class="dx ${k === active ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('');
 }
@@ -77,6 +78,18 @@ DESK.addEventListener('change', route); // layar melewati breakpoint: susun ulan
 document.addEventListener('keydown', (e) => { // Esc menutup panel detail (kecuali ada sheet terbuka)
   if (e.key === 'Escape' && det && DESK.matches && !document.getElementById('sheets').classList.contains('open')) location.hash = '#/' + base;
 });
+
+// Foto profil trader membuka profilnya. Fase capture supaya menang atas klik baris/kartu yang membungkusnya.
+function openTrader(e) {
+  const a = e.target.closest('[data-trader]');
+  if (!a) return false;
+  e.stopPropagation(); e.preventDefault();
+  closeSheet();
+  location.hash = '#/trader/' + a.dataset.trader;
+  return true;
+}
+document.addEventListener('click', openTrader, true);
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-trader]')) openTrader(e); }, true);
 
 // Delegasi klik global
 document.addEventListener('click', (e) => {
