@@ -2,45 +2,69 @@
 
 <img src="assets/logo.png" width="96" alt="RIFT">
 
-Game simulasi trading memecoin dengan tampilan mobile-first: kartu token Trenches, Discover, halaman token dengan chart dan indikator, Portfolio, Traders, Track, dan Settings. Semua saldo, token, dan trader **virtual**. Modal awal pemain 5 SOL (`CONFIG.startBalance`) dan tidak bisa ditambah. Harga SOL diambil dari harga asli saat game dibuka (Coinbase, lalu Kraken/CoinGecko/Binance sebagai cadangan, 150 USD bila semuanya gagal) dan tetap sepanjang sesi. Akun Bank berisi USD; memindahkan dana antara Bank dan Buying Power memakai harga SOL live (dijeda bila harga live tidak tersedia).
-Tidak ada dana asli, tidak ada koneksi blockchain.
+A mobile-first memecoin trading simulation game: Trenches token cards, Discover, token pages with charts and indicators, Portfolio, Traders, Track, and Settings. On desktop it switches to a three-pane layout (sidebar, list, token detail panel).
 
-## Fitur
-- **Trenches**: feed token New / Almost bonded / Migrated, beli cepat 1-tap, preset P1-P3
-- **Discover**: Watchlist, Hot Searches, Trending, filter umur / market cap / urutan, pencarian
-- **Token detail**: chart candle (1s-1m), indikator MA / EMA / BOLL / RSI, audit token, transaksi terbaru, price alert
-- **Trade**: market buy/sell dengan slippage, fee, tip; limit order (buy dip, take profit, stop loss)
-- **Traders**: leaderboard Top Callers dan Top PnL (kamu ikut diranking), CopyTrade otomatis
+Everything is **virtual**: balances, tokens and traders. There is no real money and no blockchain connection. This is a simulation for fun and learning, not financial advice.
+
+## How it works
+- Every player starts with **5 SOL** (`CONFIG.startBalance`). The starting balance cannot be topped up.
+- The SOL price is fetched live when the game opens (Coinbase first, then Kraken / CoinGecko / Binance as fallbacks, and 150 USD if all of them fail) and stays fixed for the session.
+- The Bank account holds USD. Moving funds between Bank and Buying Power uses the live SOL price (paused when no live price is available).
+- Trades cost a 1% fee plus the preset fee and tip.
+- Risky tokens (large dev holding, large top-10 share) are more likely to **rug**.
+
+## Features
+- **Trenches**: New / Almost bonded / Migrated token feeds, 1-tap quick buy, presets P1-P3
+- **Discover**: Watchlist, Hot Searches, Trending, filters by age / market cap / order, search
+- **Token detail**: candle chart (1s-1m), MA / EMA / BOLL / RSI indicators, token audit, recent trades, price alerts
+- **Trade**: market buy/sell with slippage, fee and tip; limit orders (buy dip, take profit, stop loss)
+- **Traders**: Top Callers and Top PnL leaderboards (you are ranked too), automatic CopyTrade
 - **Track**: Callouts, Friends Feed, Wallet Tracker
-- **Portfolio**: total aset, posisi, riwayat trade, order, alert, kartu PnL untuk dibagikan
-- **Cooking**: luncurkan token sendiri dan dapat creator rewards
+- **Portfolio**: total assets, positions, trade history, orders, alerts, shareable PnL card
+- **Cooking**: launch your own token and earn creator rewards
 - **Rewards**: credits, daily tasks, lucky spin
-- Risiko nyata di dalam game: token berisiko tinggi (dev holding besar, top 10 besar) lebih sering **rug**
 
-## Menjalankan
-Tanpa build dan tanpa dependensi. Cukup sajikan folder ini sebagai situs statis:
+## Accounts and cloud sync
+The game can run in two modes:
+
+- **Cloud account (Supabase Auth)**: sign in with email and password. Your balance, positions and trades are stored in your account and restored on any device. Every trade is validated by the server inside an atomic, idempotent database function, so a rejected trade is rolled back in the client.
+- **Offline**: choose "Play offline" on the login screen. Progress is saved in this browser's `localStorage` only. Reset it from Settings > Reset account.
+
+Cloud accounts lock the features that are not synced yet (Bank transfers, launching tokens, creator claims).
+
+Known limitation: the token price used for a trade is sent by the client, so the server cannot verify it yet. Treat the cloud leaderboard as casual play, not a competitive ranking.
+
+## Run locally
+No build step and no dependencies. Serve the folder as a static site:
 
 ```bash
 python3 -m http.server 8080
-# buka http://localhost:8080
+# open http://localhost:8080
 ```
 
-Bisa langsung di-host di GitHub Pages atau Vercel (folder root).
-Progres tersimpan di `localStorage` browser. Reset lewat Settings > Reset account.
+It can be hosted as-is on GitHub Pages or Vercel (root folder).
 
-## Struktur
+## Connect your own Supabase project (optional)
+Offline mode works without any backend. To enable cloud accounts:
+
+1. Create a Supabase project and apply the schema (tables for config, accounts, balances, ledger, positions and trades, plus the `rift_init_account`, `rift_buy`, `rift_sell` and `rift_leaderboard` functions, with Row Level Security on every table).
+2. Put the project URL and the **publishable** key in `js/config.js` (`supabaseUrl`, `supabaseAnonKey`). Never put a `service_role` key in client code.
+3. In Supabase Auth settings, add your site URL (for example your Vercel domain) to the redirect URLs, and decide whether email confirmation is required.
+
+If `js/config.js` is left empty the game runs fully offline and the login screen is skipped.
+
+## Project structure
 ```
-index.html          shell aplikasi
-css/styles.css      tema ungu RIFT
-js/engine.js        simulasi pasar, trading, state pemain
-js/chart.js         chart candle (canvas)
-js/screens/*.js     satu file per layar
-replica/            recon, fitur, arsitektur, schema.sql
+index.html          app shell
+css/styles.css      RIFT purple theme
+css/desktop.css     desktop three-pane layout
+css/login.css       login screen theme (loaded only on the login screen)
+js/engine.js        market simulation, trading, player state
+js/cloud.js         Supabase auth and account sync
+js/chart.js         candle chart (canvas)
+js/screens/*.js     one file per screen
+assets/login/       login artwork (WebP)
+replica/            early recon notes and a legacy schema draft
 ```
 
-## Backend opsional
-`replica/schema.sql` berisi skema Supabase (profil, token, posisi, trade, order, alert, leaderboard global dengan RLS).
-Mode default tidak memerlukannya. Isi `js/config.js` hanya jika ingin menyambungkannya.
-
-## Catatan
-Proyek ini simulasi untuk hiburan dan belajar. Bukan saran keuangan.
+`replica/schema.sql` is an early draft and is not the schema used by cloud accounts.
