@@ -8,15 +8,14 @@
 | styling | CSS variables (token tema ungu RIFT) | satu file, mudah diganti |
 | chart | Canvas 2D buatan sendiri | tanpa dependensi |
 | state | localStorage (JSON, versi skema) | game single-player, nol server |
-| backend (opsional) | Supabase Postgres + Auth, skema di `schema.sql` | leaderboard global bila `js/config.js` diisi |
+| backend (opsional) | Supabase Postgres + Auth, skema di `../supabase/migrations/` | leaderboard global bila `js/config.js` diisi |
 | hosting | GitHub Pages atau Vercel (static) | gratis |
 
 Satu aplikasi, nol microservice. Game ini tidak butuh arsitektur aslinya, hanya fiturnya.
 
 ## 2. Schema
-Lihat `replica/schema.sql`: 7 tabel (profiles, tokens, positions, trades, orders, alerts, watchlist) + view `leaderboard`.
-Uang = integer lamports (1 SOL = 1e9), waktu = timestamptz UTC, akses = Postgres RLS per `user_id`.
-Mode lokal memakai bentuk data yang sama di localStorage, jadi migrasi ke Supabase tinggal menyalin.
+Skema akun cloud ada di `supabase/migrations/`: tabel `rift_config`, `rift_accounts`, `rift_balances`, `rift_ledger_entries`, `rift_positions`, `rift_trades`.
+Klien hanya boleh membaca (RLS per `user_id`); perubahan saldo lewat fungsi `rift_buy` / `rift_sell`. Uang = `numeric` SOL, waktu = timestamptz UTC.
 
 ## 3. API (mode lokal = fungsi di `js/engine.js`; mode Supabase = route yang sama)
 
