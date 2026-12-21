@@ -6,15 +6,12 @@ import { EMAIL_RE } from '../auth.js';
 
 let mode = 'in';
 
-// CSS tema login dimuat hanya saat layar ini dibuka; art dipilih menurut lebar layar.
-const MQ = matchMedia('(min-width: 900px)');
-function link(id, href) {
-  let el = document.getElementById(id);
-  if (!el) { el = document.createElement('link'); el.id = id; el.rel = 'stylesheet'; document.head.appendChild(el); }
-  if (el.getAttribute('href') !== href) el.setAttribute('href', href);
+// CSS tema login dimuat hanya saat layar ini dibuka (art ada di assets/login/).
+function loadCss() {
+  let el = document.getElementById('lg-css');
+  if (!el) { el = document.createElement('link'); el.id = 'lg-css'; el.rel = 'stylesheet'; el.href = 'css/login.css'; document.head.appendChild(el); }
   return new Promise((res) => { if (el.sheet) return res(); el.addEventListener('load', res, { once: true }); el.addEventListener('error', res, { once: true }); setTimeout(res, 2500); });
 }
-const loadCss = () => Promise.all([link('lg-css', 'css/login.css'), link('lg-art', MQ.matches ? 'css/login-art-d.css' : 'css/login-art-m.css')]);
 
 const I = {
   mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',
@@ -51,11 +48,6 @@ export function mount(root) {
       <div class="lg-foot">RIFT &bull; EXPLORE &bull; TRADE &bull; GROW</div>
     </div></div>`;
   };
-  // Saat lebar layar melewati 900px, ganti file art yang sesuai.
-  const onMq = () => loadCss();
-  MQ.addEventListener('change', onMq);
-  const stop = new MutationObserver(() => { if (!root.isConnected || !root.querySelector('.lg')) { MQ.removeEventListener('change', onMq); stop.disconnect(); } });
-  stop.observe(root, { childList: true });
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (id) => { const el = root.querySelector('#' + id); return el ? el.value : ''; };
