@@ -1,8 +1,9 @@
-// Sheet "Send to": cari penerima lewat username (atau tempel dari clipboard), lalu lanjut ke sheet jumlah di bank.js.
-// Penerima di simulasi = trader bot. Alamat Solana tidak bisa dipakai karena tidak ada dompet nyata.
-import { S, bots } from './engine.js';
+// Kirim SOL ke trader lain: sheet "Send to" (cari username / tempel dari clipboard) lalu sheet jumlah.
+// Dana diambil dari Buying Power lewat sendFunds di engine. Penerima di simulasi = trader bot.
+// Alamat Solana tidak bisa dipakai karena tidak ada dompet nyata.
+import { S, bots, SOL_USD, sendFunds } from './engine.js';
 import { I, avatar, openSheet, closeSheet, showToast } from './ui.js';
-import { esc, fmtNum } from './util.js';
+import { esc, fmtNum, fmtSol, fmtUsd } from './util.js';
 
 const SOL_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const CLIP = '<svg viewBox="0 0 24 24" fill="currentColor" width="100%" height="100%"><path d="M9.500 3h5l.8 1.800H18a1.500 1.500 0 011.500 1.500v13.200A1.500 1.500 0 0118 21H6a1.500 1.500 0 01-1.500-1.500V6.300A1.500 1.500 0 016 4.800h2.700zM8.500 10v1.800h7V10zm0 3.700v1.800h4.500v-1.800z"/></svg>';
@@ -11,8 +12,8 @@ const fit = (s) => s.replace('<svg', '<svg width="100%" height="100%"');
 // handle yang pernah dikirimi (terbaru dulu, unik)
 function recents() {
   const seen = new Set(), out = [];
-  for (const t of S.bank.txs) {
-    if (t.type !== 'send' || seen.has(t.to)) continue;
+  for (const t of S.sent) {
+    if (seen.has(t.to)) continue;
     const b = bots.find((x) => x.handle === t.to);
     if (b) { seen.add(t.to); out.push(b); }
     if (out.length >= 4) break;
@@ -67,3 +68,30 @@ export function sendToSheet(onPick) {
   });
   render();
 }
+
+// Sheet jumlah untuk penerima yang sudah dipilih.
+function amountSheet(handle) {
+  const px = SOL_USD();
+  const sh = openSheet(`<div class="sh-t">Send to @${esc(handle)}</div>
+    <p class="mut" style="margin:6px 0 12px;font-size:13px;line-height:1.45">Buying Power: ${fmtSol(S.balance, 4)} SOL (${fmtUsd(S.balance * px)}). Sent funds leave your account for good.</p>
+    <div class="field"><input id="am" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-label="Amount in SOL"><span>SOL</span></div>
+    <div class="mut" id="hint" style="font-size:13px;min-height:18px;margin:-4px 0 10px"></div>
+    <div class="qa">${[25, 50, 100].map((p) => `<button data-p="${p}">${p === 100 ? 'Max' : p + '%'}</button>`).join('')}</div>
+    <div class="field"><input id="nt" maxlength="60" placeholder="Note (optional)"></div>
+    <div id="er" class="dn" style="margin:0 0 10px;font-size:13px" role="alert"></div>
+    <button class="btn w" id="go">Send</button>`);
+  const am = sh.querySelector('#am');
+  am.addEventListener('input', () => { const v = parseFloat(am.value) || 0; sh.querySelector('#hint').textContent = v ? '≈ ' + fmtUsd(v * px) : ''; });
+  sh.addEventListener('click', (e) => {
+    const p = e.target.closest('[data-p]'); if (!p) return;
+    am.value = (Math.floor(S.balance * (+p.dataset.p / 100) * 1e4) / 1e4).toString();
+    am.dispatchEvent(new Event('input')); sh.querySelectorAll('.qa button').forEach((x) => x.classList.toggle('on', x === p));
+  });
+  sh.querySelector('#go').onclick = () => {
+    const r = sendFunds(handle, parseFloat(am.value), sh.querySelector('#nt').value);
+    if (r.ok) closeSheet(); else sh.querySelector('#er').textContent = r.err;
+  };
+}
+
+// Alur lengkap: pilih penerima, lalu jumlah.
+export const sendFlow = () => sendToSheet(amountSheet);
