@@ -1,4 +1,28 @@
-/* Kartu token di Callouts. Kelas .pc juga dipakai sel kalender Performance (styles.css),
-   jadi di sini gaya kalender dibatalkan khusus untuk kartu di dalam .post. */
-.post .pc { aspect-ratio: auto; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; border-radius: 12px; }
-.post .pc .a b { font-weight: 700; }
+/* Kartu Callouts / Friends Feed. Memakai kelas co-* supaya tidak bentrok dengan .pc (kalender Performance). */
+.post.co { gap: 10px; border-bottom: 0; padding: 14px 16px 0; }
+.co .bd { border-bottom: 1px solid #1c1c1c; padding-bottom: 14px; }
+.co .who { gap: 10px; }
+.co .who > div { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.co .who > span { flex: none; margin: 0; }
+.co p { overflow-wrap: anywhere; }
+.co-card { display: flex; align-items: center; gap: 10px; padding: 14px 12px; border-radius: 12px; background: #1a1a1a; }
+.co-card .av { width: 48px; height: 48px; }
+.co-name { flex: 1; min-width: 0; }
+.co-name > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-name b { font-size: 16px; }
+.co-name span { color: var(--mut); font-size: 13px; margin-left: 6px; }
+.co-name .co-mc { color: var(--mut); font-size: 13px; margin-top: 6px; }
+.co-name .co-mc b { font-size: 14px; font-weight: 500; }
+.co-col { flex: none; text-align: right; color: var(--mut); font-size: 13px; }
+.co-col b { display: block; margin-top: 8px; font-size: 15px; font-weight: 600; color: #fff; }
+.co-col b.up { color: var(--up); }
+.co-col b.dn { color: var(--dn); }
+.co-acts { display: grid; grid-template-columns: 96px auto; justify-content: start; align-items: center; margin-top: 12px; min-height: 28px; color: var(--mut2); font-size: 14px; }
+.co-acts svg { width: 22px; height: 22px; }
+.co-like, .co-back { display: inline-flex; align-items: center; gap: 6px; }
+.co-like { justify-self: start; padding: 3px 8px 3px 0; color: var(--mut); }
+.co-like.on { color: var(--pri); }
+.co-like.on svg { animation: co-pop .25s ease; }
+.co-like img, .co-like .co-me svg { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; display: block; animation: none; }
+@keyframes co-pop { 50% { transform: scale(1.3); } }
+@media (max-width: 370px) { .co-card { gap: 8px; padding: 12px 10px; } .co-card .av { width: 40px; height: 40px; } .co-col b { font-size: 13.5px; } }
