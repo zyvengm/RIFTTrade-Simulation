@@ -1,5 +1,6 @@
 // Engine simulasi pasar RIFT + state pemain. Semua uang virtual.
 import { CONFIG } from './config.js';
+import { makeCA, reserveCA } from './address.js';
 import { rnd, rint, pick, clamp, gauss, mulberry32, shortAddr } from './util.js';
 
 const KEY = 'rift.save.v' + CONFIG.version;
@@ -34,7 +35,7 @@ function defaultState() {
     displayName: '', bio: '', avatar: '', banner: '',
     balance: CONFIG.startBalance,
     startBalance: CONFIG.startBalance,
-    positions: {}, trades: [], orders: [], alerts: [], watch: [],
+    positions: {}, held: {}, trades: [], orders: [], alerts: [], watch: [],
     presets: [
       { slip: 30, fee: 0.0001, tip: 0.001, mev: 'off' },
       { slip: 20, fee: 0.0005, tip: 0.002, mev: 'red' },
@@ -72,6 +73,7 @@ export function save() { dirty = true; }
 function flush() {
   if (!dirty) return;
   dirty = false;
+  if (tokens.size) snapshotHeld();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* abaikan */ }
 }
 export function resetAccount() {
@@ -89,15 +91,14 @@ export function toast(msg, kind = '') { emit('toast', { msg, kind }); }
 // ---------- Pasar ----------
 export const tokens = new Map();
 export const callouts = [];
-let nextId = 1;
-
 function makeToken(opts = {}) {
   const { name, sym } = opts.name ? opts : genName();
-  const id = 't' + nextId++;
+  const launchpad = opts.launchpad || pick(PADS), chain = 'solana'; // seluruh pasar simulasi ada di Solana
+  const ca = makeCA(chain, launchpad);
   const risk = opts.risk ?? Math.pow(Math.random(), 1.4);
   const t = {
-    id, name, sym, hue: rint(0, 360), seed: rint(1, 2 ** 30), born: Date.now(),
-    launchpad: opts.launchpad || pick(PADS), creator: opts.creator || 'sys',
+    id: ca, ca, chain, name, sym, hue: rint(0, 360), seed: rint(1, 2 ** 30), born: Date.now(),
+    launchpad, creator: opts.creator || 'sys',
     mc: opts.mc ?? rnd(3200, 5600), supply: 1e9, ath: 0,
     status: 'new', rugged: false, risk,
     mood: 0, moodLeft: 0,
@@ -180,6 +181,43 @@ function spawnInitial() {
   }
 }
 
+// ---------- Token yang harus bertahan setelah refresh ----------
+// Posisi, watchlist, order, alert, dan coin buatan pemain menunjuk token lewat id (= CA), jadi datanya ikut disimpan.
+function keptIds() {
+  return new Set([
+    ...Object.keys(S.positions).filter((id) => S.positions[id].qty > 0), ...S.watch,
+    ...S.orders.filter((o) => o.status === 'open').map((o) => o.tokenId),
+    ...S.alerts.filter((a) => !a.fired).map((a) => a.tokenId),
+    ...[...tokens.values()].filter((t) => t.creator === 'you').map((t) => t.id),
+  ]);
+}
+function snapshotHeld() {
+  const held = {};
+  for (const id of keptIds()) {
+    const t = tokens.get(id);
+    if (t) held[id] = { ...t, candles: t.candles.slice(-120), feed: [], vol5: [] };
+  }
+  S.held = held;
+}
+// Pulihkan token tersimpan. Posisi tanpa data token (akun cloud di perangkat lain, atau save lama) dibuat ulang
+// di sekitar harga rata-rata belinya.
+function restoreHeld() {
+  for (const [id, t] of Object.entries(S.held || {})) {
+    if (tokens.has(id)) continue;
+    reserveCA(t.ca);
+    tokens.set(id, t);
+  }
+  for (const [id, pos] of Object.entries(S.positions)) {
+    if (tokens.has(id) || !(pos.qty > 0)) continue;
+    const t = makeToken({ name: pos.name || pos.sym, sym: pos.sym, mc: Math.max(600, ((pos.costSol * SOL()) / pos.qty) * 1e9) });
+    // id lama dipertahankan (server cloud memakainya sebagai token_key); CA tetap unik.
+    if (id.length >= 32) { t.ca = id; reserveCA(id); }
+    t.id = id;
+    tokens.set(id, t);
+    save();
+  }
+}
+
 function spawnOne() {
   const t = makeToken();
   tokens.set(t.id, t);
@@ -188,7 +226,7 @@ function spawnOne() {
 }
 function prune() {
   if (tokens.size <= CONFIG.maxTokens) return;
-  const keep = new Set([...Object.keys(S.positions), ...S.watch, ...S.orders.filter((o) => o.status === 'open').map((o) => o.tokenId)]);
+  const keep = new Set([...Object.keys(S.positions), ...keptIds()]);
   const list = [...tokens.values()].filter((t) => !keep.has(t.id)).sort((a, b) => (a.rugged === b.rugged ? a.born - b.born : a.rugged ? -1 : 1));
   while (tokens.size > CONFIG.maxTokens && list.length) tokens.delete(list.shift().id);
 }
@@ -438,20 +476,24 @@ export function tokenChange(t, secs) {
 }
 export function start() {
   if (tokens.size === 0) spawnInitial();
+  restoreHeld();
   if (timer) return;
   for (let i = 0, n = Math.round(6 * callScale()); i < n; i++) botCall();
   timer = setInterval(() => {
     tickN++;
     const ts = Date.now();
+    restoreHeld(); // posisi dari server bisa datang setelah login
     for (const t of tokens.values()) stepToken(t, ts);
     if (tickN % rint(4, 8) === 0 || Math.random() < 0.12) spawnOne();
     if (tickN % 9 === 0) botCalls();
     checkOrders(); checkAlerts();
     if (tickN % 4 === 0) { S.equity.push({ t: ts, v: portfolio().total * SOL() }); if (S.equity.length > 400) S.equity.shift(); }
-    if (tickN % 5 === 0) flush();
+    if (tickN % 5 === 0) { dirty = true; flush(); } // harga token tersimpan ikut diperbarui
     emit('tick');
   }, CONFIG.tickMs);
   window.addEventListener('beforeunload', () => { dirty = true; flush(); });
+  // ponsel sering tidak memicu beforeunload
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { dirty = true; flush(); } });
 }
 export const SOL_USD = () => solUsd;
 export function listTokens(filter) { return [...tokens.values()].filter(filter || (() => true)); }

@@ -3,6 +3,7 @@ import { S, tokens, bots, callouts, price, buy, sell, posValue, placeOrder, addA
 import { I, avatar, userAvatar, openSheet, closeSheet, selectSheet, emptyState, showToast, pixelSrc } from '../ui.js';
 import { drawChart } from '../chart.js';
 import { fmtUsd, fmtPrice, fmtPct, fmtSol, fmtNum, fmtAge, cls, esc, shortAddr, mulberry32, fmtTime } from '../util.js';
+import { shortCA } from '../address.js';
 
 const TFS = [[1, '1s'], [5, '5s'], [30, '30s'], [60, '1m']];
 const MORE = [[15, '15s'], [300, '5m']];
@@ -29,11 +30,11 @@ export function mount(root, { arg }) {
   if (!t) { root.innerHTML = `<div class="hd"><button class="ib" data-back>${I.back}</button></div>` + emptyState('This token is no longer listed'); return {}; }
   document.getElementById('view').classList.add('nonav');
   if (t.candles.length < 90) tf = 1;
-  const addr = shortAddr(t.seed) + '...' + (t.launchpad === 'Pump' ? 'pump' : 'rift');
+  const addr = shortCA(t.ca);
   root.innerHTML = `
     <div class="th"><button class="ib" data-back>${I.back}</button>${avatar(t, 's')}
       <div class="meta"><div class="n1">${esc(t.sym.length > 6 ? t.sym.slice(0, 5) + '…' : t.sym)} <em>🪙 1% ${esc(t.name)}</em></div>
-        <div class="n2"><b id="age"></b><span class="inl">${I.eye.replace('<svg', '<svg width="13" height="13"')}<span id="hld"></span></span><span>${addr}</span><span data-copy style="cursor:pointer">${I.copy.replace('<svg', '<svg width="13" height="13"')}</span></div></div>
+        <div class="n2"><b id="age"></b><span class="inl">${I.eye.replace('<svg', '<svg width="13" height="13"')}<span id="hld"></span></span><span title="${t.ca}">${addr}</span><span data-copy style="cursor:pointer">${I.copy.replace('<svg', '<svg width="13" height="13"')}</span></div></div>
       <button class="ib" id="star">${I.star}</button><button class="ib" id="al">${I.bell}</button><button class="ib" data-shr>${I.share}</button></div>
     <div class="mcr"><div><div class="mcl">MC ${I.swap.replace('<svg', '<svg width="14" height="14"')}</div><div class="mcv"><span id="mc"></span><small id="chg"></small></div></div>
       <div style="text-align:right"><div class="bdg" data-info><span class="b1">${I.hex}${I.x}${I.globe}${I.search}</span><span class="b2">✓✓✓✓</span></div><div class="athr">ATH <b id="ath"></b>${I.swap.replace('<svg', '<svg width="13" height="13" style="display:inline"')}</div><div class="athb"><i id="athb"></i></div></div></div>
@@ -185,7 +186,7 @@ export function mount(root, { arg }) {
     if (e.target.closest('[data-ql]')) { const r = buy(t.id, S.quick); if (!r.ok) showToast(r.err, 'err'); else update(); return; }
     if (e.target.closest('[data-info]')) return infoSheet('data');
     if (e.target.closest('[data-ph]')) return import('../sheets.js').then((m) => m.presetSheet());
-    if (e.target.closest('[data-copy]')) { try { navigator.clipboard.writeText(addr); } catch (er) { /* abaikan */ } showToast('Address copied'); return; }
+    if (e.target.closest('[data-copy]')) { try { navigator.clipboard.writeText(t.ca); } catch (er) { /* abaikan */ } showToast('CA copied'); return; }
     if (e.target.closest('[data-shr]')) { try { navigator.clipboard.writeText(location.href); } catch (er) { /* abaikan */ } showToast('Link copied'); return; }
     if (e.target.closest('#star')) { toggleWatch(t.id); btns(); return; }
     if (e.target.closest('#al')) alertSheet();
