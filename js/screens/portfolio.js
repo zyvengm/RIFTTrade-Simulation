@@ -20,16 +20,29 @@ const ARROWS = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stro
 const CSS = `<style>
 .pf-unit{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:auto;border:0;border-radius:50%;background:#1c1c1c;color:#fff;cursor:pointer}
 .pf-unit>span{position:absolute;display:flex;font-size:11px;font-weight:800}
+.pf-right{margin-left:auto}
+.pf-right+.pf-unit{margin-left:0}
 .tr-row{display:flex;gap:14px;padding-left:16px;cursor:pointer}
 .tr-row>.av{margin-top:14px}
+.tr-row.cl>.av{width:60px;height:60px}
+.tr-row.cl .tr-b{padding:22px 0}
 .tr-b{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 0;margin-right:16px;border-bottom:1px solid #1c1c1c}
 .tr-b small{color:var(--mut);font-size:13px}
 .tr-r{text-align:right;white-space:nowrap}
 .tr-r>b,.tr-r>span{display:block}
 .tr-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;margin-left:8px;background:rgba(127,127,127,.15)}
+.flt-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px 12px;padding:14px 0 26px}
+.flt-grid label{display:flex;align-items:center;gap:12px}
+.flt-grid input{width:22px;height:22px;accent-color:#f2f2f2}
+.flt-btn{flex:1;height:52px;border:0;border-radius:26px;font:inherit;font-weight:700;background:#2a2a2a;color:#fff;cursor:pointer}
+.flt-btn.ok{background:#f2f2f2;color:#000}
+.flt-btn:disabled{opacity:.4}
 </style>`;
+// Jenis baris di tab Trades. Belum ada kejadian likuiditas di simulasi, jadi "Liq" selalu kosong.
+const KINDS = [['trade', 'Buy/Sell'], ['transfer', 'Transfer'], ['liq', 'Liq']];
 // view = pilihan di sheet View Assets: 'total' | 'public' | id chain. Aset hanya ada di Solana, chain lain kosong.
-let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), view = loadAssetView(), unit = loadUnit(), side = 'All';
+let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), view = loadAssetView(), unit = loadUnit();
+let kinds = KINDS.map((k) => k[0]);
 const TRI = '<i class="tri"></i>';
 const RANGES = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, All: Infinity };
 let range = 'All';
@@ -37,6 +50,9 @@ const viewChain = () => (view === 'total' || view === 'public' ? 'solana' : view
 // Nilai (dalam SOL) menurut satuan terpilih.
 const amt = (sol) => (unit === 'usd' ? fmtUsd(sol * SOL_USD()) : `${fmtSolSub(sol)} ${NATIVE[viewChain()] || 'SOL'}`);
 const unitButton = () => `<button class="pf-unit" data-unit aria-label="Switch between USD and ${NATIVE[viewChain()] || 'SOL'}">${ARROWS}<span>${unit === 'usd' ? '$' : chainIcon(chainById(viewChain()), 12)}</span></button>`;
+// Posisi Closed tidak punya "Value", jadi pilihan itu kembali ke Recent.
+const sortNow = () => (ps === 'closed' && sortBy === 'Value' ? 'Recent' : sortBy);
+const stamp = (ts) => { const d = new Date(ts), p = (n) => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 // Titik grafik PnL (USD). 24h/7d/30d: PnL realized kumulatif dari penjualan dalam rentang itu.
 // All: realized sejak awal, ditutup dengan selisih akun saat ini (termasuk posisi terbuka) = angka di bawah total.
@@ -119,25 +135,19 @@ export function mount(root) {
     const el = $('#sub');
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     const swap = I.swap.replace('<svg', '<svg width="14" height="14"');
-    const metric = ps !== 'open' ? `<span class="chip on">Realized</span>` : `<button class="chip on" data-sort aria-label="Switch PnL metric">${pnlMode === 'total' ? 'Total Return' : 'Unrealized'}${swap}</button>`;
-    el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on" data-sortr>${sortBy}${TRI}</button>${unitButton()}</div>`
-      : tab === 'trades' ? `<div class="tb"><button class="pill" data-side>${side}${TRI}</button><span class="sp"></span>${unitButton()}</div>`
+    const metric = ps !== 'open' ? '' : `<button class="chip on" data-sort aria-label="Switch PnL metric">${pnlMode === 'total' ? 'Total Return' : 'Unrealized'}${swap}</button>`;
+    const label = kinds.length === KINDS.length ? 'All' : kinds.length === 1 ? KINDS.find((k) => k[0] === kinds[0])[1] : kinds.length + ' types';
+    el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on ${ps === 'closed' ? 'pf-right' : ''}" data-sortr>${sortNow()}${TRI}</button>${unitButton()}</div>`
+      : tab === 'trades' ? `<div class="tb"><button class="pill" data-side>${label}${TRI}</button><span class="sp"></span>${unitButton()}</div>`
       : tab === 'order' ? orderBar() : '';
   }
-  // Ringkasan di atas daftar posisi: berubah mengikuti mode (Unrealized / Total Return) dan tab (Open / Closed).
+  // Ringkasan di atas daftar posisi Open: berubah mengikuti mode (Unrealized / Total Return).
   function summary(all, c) {
     const live = all.filter((id) => c[id].live);
+    if (ps === 'closed' || !live.length) return '';
     const box = (label, pnl, pct, l, r) => `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:10px 16px 12px;border-bottom:1px solid rgba(255,255,255,.08)">
       <div><div class="mut" style="font-size:12px">${label}</div><div style="margin-top:2px"><b class="${cls(pnl)}" style="font-size:20px">${sg(pnl)}</b> <span class="${cls(pnl)}" style="font-size:13px">${pct == null ? '' : fmtPct(pct)}</span></div><div class="mut" style="font-size:12px;margin-top:2px">${l}</div></div>
       <div class="mut" style="text-align:right;font-size:12px;line-height:1.5">${r}</div></div>`;
-    if (ps === 'closed') {
-      const cl = all.filter((id) => !c[id].live && c[id].realized !== 0);
-      if (!cl.length) return '';
-      const re = sumBy(cl, (id) => c[id].realized), inv = sumBy(cl, (id) => c[id].invested);
-      const w = cl.filter((id) => c[id].realized > 0).length;
-      return box('Realized PnL (closed)', re, inv ? (re / inv) * 100 : null, `${w} win · ${cl.length - w} loss`, `Invested ${amt(inv)}`);
-    }
-    if (!live.length) return '';
     const up = live.filter((id) => c[id].un >= 0).length, cnt = `${up} up · ${live.length - up} down`;
     if (pnlMode === 'total') {
       // Total Return mencakup semua token yang pernah dibeli, termasuk yang sudah ditutup.
@@ -147,6 +157,25 @@ export function mount(root) {
     }
     const un = sumBy(live, (id) => c[id].un), cost = sumBy(live, (id) => c[id].open), val = sumBy(live, (id) => c[id].value);
     return box('Unrealized PnL (open)', un, cost ? (un / cost) * 100 : null, cnt, `Value ${amt(val)}<br>Cost ${amt(cost)}`);
+  }
+  // Baris posisi Closed: token, waktu ditutup, PnL realized dan persennya.
+  function closedRow(id, x, closedAt) {
+    const p = S.positions[id], t = tokens.get(id), v = x.realized;
+    const color = v ? cls(v) : '';
+    return `<div class="tr-row cl" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) })}<div class="tr-b"><div><b>${esc(p.sym)}</b><br><small>${closedAt ? stamp(closedAt) : '--'}</small></div>
+      <div class="tr-r"><b class="${color}">${v ? sg(v) : amt(0)}</b><span class="${color || 'mut'}">${v && x.invested ? fmtPct((v / x.invested) * 100) : '--'}</span></div></div></div>`;
+  }
+  function tradeRows() {
+    const rows = [];
+    if (kinds.includes('trade')) rows.push(...S.trades);
+    if (kinds.includes('transfer')) rows.push(...(S.sent || []).map((s) => ({ ...s, side: 'transfer', sym: '@' + s.to })));
+    return rows.sort((a, b) => b.ts - a.ts).slice(0, 80).map((t) => {
+      const send = t.side === 'transfer';
+      const tag = send ? '<span class="tr-tag">Transfer</span>' : `<span class="tr-tag ${t.side === 'buy' ? 'up' : 'dn'}">${t.side === 'buy' ? 'Buy' : 'Sell'}</span>`;
+      const note = send ? '' : `${t.qty != null ? ' · ' + fmtNum(t.qty) : ''} &nbsp;MC ${fmtUsd(t.mc)}`;
+      return `<div class="tr-row" ${t.tokenId && tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="tr-b"><div><b>${esc(t.sym)}</b>${tag}<br><small>${fmtAge(Date.now() - t.ts)} ago${note}</small></div>
+        <div class="tr-r"><b>${amt(t.sol)}</b>${t.pnl != null ? `<span class="${cls(t.pnl)}" style="font-size:13px">${sg(t.pnl)}</span>` : ''}</div></div></div>`;
+    }).join('');
   }
   function body() {
     const list = $('#list'), sumEl = $('#sum');
@@ -158,33 +187,40 @@ export function mount(root) {
     }
     if (tab !== 'positions') sumEl.innerHTML = '';
     if (tab === 'positions') {
-      const sm = soldMap(), all = Object.keys(S.positions), c = {};
+      const sm = soldMap(), all = Object.keys(S.positions), c = {}, closedAt = {};
       all.forEach((id) => { c[id] = calc(id, sm); });
+      S.trades.forEach((t) => { if (t.side === 'sell' && !(closedAt[t.tokenId] > t.ts)) closedAt[t.tokenId] = t.ts; });
       sumEl.innerHTML = summary(all, c);
-      const ids = all.filter((id) => (ps === 'open' ? c[id].live : !c[id].live && c[id].realized !== 0));
-      const m = {};
-      ids.forEach((id) => {
-        const x = c[id];
-        if (ps === 'closed') m[id] = { pnl: x.realized, pct: x.invested ? (x.realized / x.invested) * 100 : null };
-        else if (pnlMode === 'total') m[id] = { pnl: x.total, pct: x.invested ? (x.total / x.invested) * 100 : 0 };
-        else m[id] = { pnl: x.un, pct: x.open ? (x.un / x.open) * 100 : 0 };
-      });
-      ids.sort(sortBy === 'Gainers' ? (a, b) => m[b].pnl - m[a].pnl
-        : sortBy === 'Losers' ? (a, b) => m[a].pnl - m[b].pnl
-        : sortBy === 'Biggest' ? (a, b) => c[b].value - c[a].value
-        : (a, b) => (S.positions[b].firstBuy || 0) - (S.positions[a].firstBuy || 0));
-      list.innerHTML = ids.length ? ids.map((id) => {
-        const p = S.positions[id], t = tokens.get(id), x = c[id], { pnl, pct } = m[id];
-        const real = ps === 'open' && pnlMode === 'total' && x.realized ? `<div class="${cls(x.realized)}" style="font-size:12px">Realized ${sg(x.realized)}</div>` : '';
-        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${amt(x.open)} · ${amt(x.value)}` : `Closed · Invested ${amt(x.invested)}`}</div>${real}</div>
-          <div class="r"><b class="${cls(pnl)}">${sg(pnl)}</b>${pct != null ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span>` : ''}${ps === 'open' ? `<br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
-      }).join('') : emptyState('No Holdings', emptyWalletIllo);
-    } else if (tab === 'trades') {
-      const rows = S.trades.filter((t) => side === 'All' || t.side === side.toLowerCase()).slice(0, 80);
-      list.innerHTML = rows.length ? rows.map((t) => `<div class="tr-row" ${t.tokenId && tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="tr-b"><div><b>${esc(t.sym)}</b><span class="tr-tag ${t.side === 'buy' ? 'up' : 'dn'}">${t.side === 'buy' ? 'Buy' : 'Sell'}</span><br><small>${fmtAge(Date.now() - t.ts)} ago${t.qty != null ? ' · ' + fmtNum(t.qty) : ''} &nbsp;MC ${fmtUsd(t.mc)}</small></div>
-        <div class="tr-r"><b>${amt(t.sol)}</b>${t.pnl != null ? `<span class="${cls(t.pnl)}" style="font-size:13px">${sg(t.pnl)}</span>` : ''}</div></div></div>`).join('') : emptyState();
-    } else if (tab === 'order') list.innerHTML = orderList();
+      const ids = all.filter((id) => (ps === 'open' ? c[id].live : !c[id].live));
+      const ret = (id) => (ps === 'closed' ? c[id].realized : pnlMode === 'total' ? c[id].total : c[id].un);
+      const when = (id) => (ps === 'closed' ? closedAt[id] : S.positions[id].firstBuy) || 0;
+      const order = sortNow();
+      ids.sort(order === 'Value' ? (a, b) => c[b].value - c[a].value
+        : order === 'Return' ? (a, b) => ret(b) - ret(a)
+        : (a, b) => when(b) - when(a));
+      if (!ids.length) list.innerHTML = emptyState('No Holdings', emptyWalletIllo);
+      else if (ps === 'closed') list.innerHTML = ids.map((id) => closedRow(id, c[id], closedAt[id])).join('');
+      else list.innerHTML = ids.map((id) => {
+        const p = S.positions[id], t = tokens.get(id), x = c[id], pnl = ret(id);
+        const base = pnlMode === 'total' ? x.invested : x.open, pct = base ? (pnl / base) * 100 : 0;
+        const real = pnlMode === 'total' && x.realized ? `<div class="${cls(x.realized)}" style="font-size:12px">Realized ${sg(x.realized)}</div>` : '';
+        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>Cost ${amt(x.open)} · ${amt(x.value)}</div>${real}</div>
+          <div class="r"><b class="${cls(pnl)}">${sg(pnl)}</b><span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span><br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button></div></div>`;
+      }).join('');
+    } else if (tab === 'trades') list.innerHTML = tradeRows() || emptyState();
+    else if (tab === 'order') list.innerHTML = orderList();
     else list.innerHTML = calloutsView();
+  }
+  // Sheet "Select" di tab Trades: centang jenis baris yang ditampilkan.
+  function filterSheet() {
+    const boxes = KINDS.map(([k, name]) => `<label><input type="checkbox" value="${k}" ${kinds.includes(k) ? 'checked' : ''}>${name}</label>`).join('');
+    openSheet(`<div class="sh-t">Select</div><div class="flt-grid">${boxes}</div><div style="display:flex;gap:12px"><button type="button" class="flt-btn" id="fr">Reset</button><button type="button" class="flt-btn ok" id="fc">Confirm</button></div>`, (sh) => {
+      const inputs = [...sh.querySelectorAll('.flt-grid input')], ok = sh.querySelector('#fc');
+      const check = () => { ok.disabled = !inputs.some((i) => i.checked); };
+      inputs.forEach((i) => { i.onchange = check; });
+      sh.querySelector('#fr').onclick = () => { inputs.forEach((i) => { i.checked = true; }); check(); };
+      ok.onclick = () => { kinds = inputs.filter((i) => i.checked).map((i) => i.value); closeSheet(); sub(); body(); };
+    });
   }
   // Rincian PnL akun: Total PnL = Realized + Unrealized + biaya/lainnya.
   function pnlSheet() {
@@ -222,7 +258,7 @@ export function mount(root) {
     const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; sub(); body(); return; }
     const p = e.target.closest('[data-ps]'); if (p) { ps = p.dataset.ps; sub(); body(); return; }
     if (e.target.closest('[data-unit]')) { unit = unit === 'usd' ? 'native' : 'usd'; saveUnit(unit); head(); sub(); body(); return; }
-    if (e.target.closest('[data-side]')) return selectSheet('Trades', ['All', 'Buy', 'Sell'], side, (v) => { side = v; sub(); body(); });
+    if (e.target.closest('[data-side]')) return filterSheet();
     const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); const rr = sell(s.dataset.sell, 100); if (!rr.ok) showToast(rr.err, 'err'); head(); body(); return; }
     if (e.target.closest('[data-shr]')) return shareCard();
     if (e.target.closest('[data-wal]')) return walletsSheet({ chainId: viewChain(), onChange: () => { head(); sub(); body(); } });
@@ -230,7 +266,7 @@ export function mount(root) {
     if (e.target.closest('[data-pnl]')) { if (assetViewHasTokens(view)) pnlSheet(); return; }
     if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; saveMode(pnlMode); sub(); body(); return; }
     if (e.target.closest('[data-cal]')) { location.hash = '#/performance'; return; }
-    if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers', 'Biggest'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first (follows Unrealized / Total Return)', 'Lowest PnL first (follows Unrealized / Total Return)', 'Largest position value first']);
+    if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ps === 'closed' ? ['Return', 'Recent'] : ['Value', 'Return', 'Recent'], sortNow(), (v) => { sortBy = v; sub(); body(); });
     if (e.target.closest('[data-more]')) return moveFundsSheet();
   });
   head(); sub(); body();
