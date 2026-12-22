@@ -61,12 +61,17 @@ function defaultState() {
 const WF = ['balance', 'startBalance', 'positions', 'trades', 'orders', 'realized', 'equity'];
 export const MAX_WALLETS = 10;
 function blankData() { return { balance: 0, startBalance: 0, positions: {}, trades: [], orders: [], realized: 0, equity: [] }; }
-function newWallet(name, pub) {
-  return { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, pub: !!pub, hue: rint(0, 360), born: Date.now(), addrs: { solana: makeCA('solana') }, data: null };
+const kindOf = (w) => w.kind || 'solana'; // 'solana' (bisa dipakai trading) atau 'evm' (alamat saja, saldo selalu 0)
+const usable = (w) => kindOf(w) === 'solana' && !w.archived;
+function newWallet(name, pub, chain = 'solana') {
+  const kind = chain === 'solana' ? 'solana' : 'evm';
+  const addrs = kind === 'solana' ? { solana: makeCA('solana') } : { evm: makeCA('ethereum') };
+  return { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, kind, chain, pub: !!pub, hue: rint(0, 360), born: Date.now(), addrs, data: null };
 }
 function ensureWallets(s) {
   if (!Array.isArray(s.wallets) || !s.wallets.length) { const w = newWallet('Wallet 1', true); w.id = 'w1'; s.wallets = [w]; s.wallet = 'w1'; }
-  if (!s.wallets.some((w) => w.id === s.wallet)) s.wallet = s.wallets[0].id;
+  if (!Array.isArray(s.removed)) s.removed = []; // wallet yang dihapus, bisa dipulihkan dengan private key simulasinya
+  if (!s.wallets.some((w) => w.id === s.wallet)) s.wallet = (s.wallets.find(usable) || s.wallets[0]).id;
   for (const w of s.wallets) for (const a of Object.values(w.addrs || {})) reserveCA(a);
   return s;
 }
@@ -206,7 +211,7 @@ function keptIds() {
     ...S.orders.filter((o) => o.status === 'open').map((o) => o.tokenId),
     ...S.alerts.filter((a) => !a.fired).map((a) => a.tokenId),
     ...[...tokens.values()].filter((t) => t.creator === 'you').map((t) => t.id),
-    ...S.wallets.flatMap((w) => (w.data ? [...Object.keys(w.data.positions).filter((id) => w.data.positions[id].qty > 0), ...w.data.orders.filter((o) => o.status === 'open').map((o) => o.tokenId)] : [])),
+    ...[...S.wallets, ...(S.removed || [])].flatMap((w) => (w.data ? [...Object.keys(w.data.positions).filter((id) => w.data.positions[id].qty > 0), ...w.data.orders.filter((o) => o.status === 'open').map((o) => o.tokenId)] : [])),
   ]);
 }
 function snapshotHeld() {
@@ -380,18 +385,23 @@ const activeWallet = () => S.wallets.find((w) => w.id === S.wallet);
 function stashActive() { const w = activeWallet(); w.data = {}; for (const f of WF) w.data[f] = S[f]; }
 function adoptWallet(w) { const d = w.data || blankData(); for (const f of WF) S[f] = d[f]; w.data = null; S.wallet = w.id; }
 export const walletsLocked = () => cloudLock();
-export function walletList() {
-  return S.wallets.map((w) => {
-    const live = w.id === S.wallet, d = live ? S : (w.data || blankData());
-    let value = 0;
-    for (const id in d.positions) { const p = d.positions[id], t = tokens.get(id); if (p.qty > 0 && t) value += (p.qty * price(t)) / SOL(); }
-    return { id: w.id, name: w.name, pub: w.pub, hue: w.hue, active: live, balance: d.balance, value, total: d.balance + value };
-  });
+const walletRow = (w) => {
+  const live = w.id === S.wallet, d = live ? S : (w.data || blankData());
+  let value = 0;
+  for (const id in d.positions) { const p = d.positions[id], t = tokens.get(id); if (p.qty > 0 && t) value += (p.qty * price(t)) / SOL(); }
+  return { id: w.id, name: w.name, kind: kindOf(w), chain: w.chain || 'solana', pub: w.pub, archived: !!w.archived, hue: w.hue, active: live, balance: d.balance, value, total: d.balance + value };
+};
+// kind: 'solana' | 'evm' | undefined (semua, Solana dulu). archived: true = hanya yang diarsipkan.
+export function walletList({ kind, archived = false } = {}) {
+  return S.wallets.filter((w) => !!w.archived === archived && (!kind || kindOf(w) === kind))
+    .sort((a, b) => (kindOf(a) === 'evm') - (kindOf(b) === 'evm')).map(walletRow);
 }
+export const walletById = (id) => { const w = S.wallets.find((x) => x.id === id); return w ? walletRow(w) : null; };
+export const walletCount = () => S.wallets.filter(usable).length;
 // Alamat per wallet: satu alamat Solana dan satu alamat EVM (dipakai semua chain EVM), dibuat sekali lalu disimpan.
 export function walletAddress(id, chain = 'solana') {
   const w = S.wallets.find((x) => x.id === id); if (!w) return '';
-  const k = chain === 'solana' ? 'solana' : 'evm';
+  const k = kindOf(w) === 'evm' || chain !== 'solana' ? 'evm' : 'solana';
   if (!w.addrs[k]) { w.addrs[k] = makeCA(k === 'solana' ? 'solana' : 'ethereum'); save(); }
   return w.addrs[k];
 }
@@ -400,26 +410,103 @@ export function switchWallet(id) {
   if (cloudLock()) return lockedErr();
   const to = S.wallets.find((w) => w.id === id);
   if (!to) return { ok: false, err: 'Wallet not found' };
+  if (!usable(to)) return { ok: false, err: 'RIFT trades on Solana only' };
   stashActive(); adoptWallet(to); restoreHeld();
   save(); emit('state');
   return { ok: true, wallet: to };
 }
-export function createWallet(name) {
+const liveWallets = (kind) => S.wallets.filter((w) => !w.archived && kindOf(w) === kind);
+function nameError(nm, selfId) {
+  if (!nm) return 'Enter a name';
+  return [...S.wallets, ...S.removed].some((w) => w.id !== selfId && kindOf(w) === kindOf(S.wallets.find((x) => x.id === selfId) || w) && w.name.toLowerCase() === nm.toLowerCase()) ? 'That name is already used' : '';
+}
+export function createWallet(chain = 'solana') {
   if (cloudLock()) return lockedErr();
-  if (S.wallets.length >= MAX_WALLETS) return { ok: false, err: 'You can have up to ' + MAX_WALLETS + ' wallets' };
-  const used = new Set(S.wallets.map((w) => w.name.toLowerCase()));
-  let nm = String(name || '').trim().slice(0, 20);
-  if (nm) { if (used.has(nm.toLowerCase())) return { ok: false, err: 'That name is already used' }; }
-  else { let n = S.wallets.length + 1; while (used.has('wallet ' + n)) n++; nm = 'Wallet ' + n; }
-  const w = newWallet(nm, false); w.data = blankData();
+  const kind = chain === 'solana' ? 'solana' : 'evm';
+  if (liveWallets(kind).length >= MAX_WALLETS) return { ok: false, err: 'You can have up to ' + MAX_WALLETS + ' wallets' };
+  const used = new Set([...S.wallets, ...S.removed].filter((w) => kindOf(w) === kind).map((w) => w.name.toLowerCase()));
+  let n = [...S.wallets, ...S.removed].filter((w) => kindOf(w) === kind).length + 1;
+  while (used.has('wallet ' + n)) n++;
+  const w = newWallet('Wallet ' + n, false, chain); w.data = blankData();
   S.wallets.push(w); save(); emit('state');
-  return { ok: true, wallet: w };
+  return { ok: true, wallet: walletRow(w) };
+}
+export function renameWallet(id, name) {
+  const w = S.wallets.find((x) => x.id === id); if (!w) return { ok: false, err: 'Wallet not found' };
+  const nm = String(name || '').trim().slice(0, 20), err = nameError(nm, id);
+  if (err) return { ok: false, err };
+  w.name = nm; save(); emit('state');
+  return { ok: true };
+}
+export function publishWallet(id) { // tidak bisa dibatalkan
+  const w = S.wallets.find((x) => x.id === id); if (!w) return { ok: false, err: 'Wallet not found' };
+  w.pub = true; save(); emit('state');
+  return { ok: true };
+}
+// Sebelum wallet disembunyikan atau dihapus: harus tersisa satu wallet Solana untuk trading.
+function detach(w) {
+  if (cloudLock()) return lockedErr();
+  if (usable(w)) {
+    const other = S.wallets.find((x) => x !== w && usable(x));
+    if (!other) return { ok: false, err: 'Keep at least one Solana wallet' };
+    if (w.id === S.wallet) { stashActive(); adoptWallet(other); restoreHeld(); }
+  }
+  return { ok: true };
+}
+export function archiveWallet(id) {
+  const w = S.wallets.find((x) => x.id === id); if (!w) return { ok: false, err: 'Wallet not found' };
+  const r = detach(w); if (!r.ok) return r;
+  w.archived = true; save(); emit('state');
+  return { ok: true };
+}
+export function restoreWallet(id) {
+  const w = S.wallets.find((x) => x.id === id); if (!w) return { ok: false, err: 'Wallet not found' };
+  if (liveWallets(kindOf(w)).length >= MAX_WALLETS) return { ok: false, err: 'You can have up to ' + MAX_WALLETS + ' wallets' };
+  w.archived = false; save(); emit('state');
+  return { ok: true };
+}
+export function deleteWallet(id) {
+  const w = S.wallets.find((x) => x.id === id); if (!w) return { ok: false, err: 'Wallet not found' };
+  const r = detach(w); if (!r.ok) return r;
+  if (w.data) for (const o of w.data.orders) if (o.status === 'open') o.status = 'cancelled';
+  S.wallets = S.wallets.filter((x) => x !== w);
+  S.removed.push(w); save(); emit('state');
+  return { ok: true };
+}
+// Private key SIMULASI. Sengaja berawalan "rift-sim-" supaya tidak pernah tertukar dengan key dompet sungguhan.
+export function walletKey(id) {
+  const w = S.wallets.find((x) => x.id === id); if (!w) return '';
+  if (!w.key) { w.key = 'rift-sim-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); save(); }
+  return w.key;
+}
+// Hanya memulihkan wallet yang pernah dihapus di akun ini. Input lain ditolak dan tidak disimpan.
+export function importWallet(key) {
+  if (cloudLock()) return lockedErr();
+  const k = String(key || '').trim();
+  if (!k.startsWith('rift-sim-')) return { ok: false, err: 'Only RIFT simulation keys (rift-sim-...) work here. Never paste a real private key.' };
+  if (S.wallets.some((w) => w.key === k)) return { ok: false, err: 'This wallet is already in your list' };
+  const w = S.removed.find((x) => x.key === k);
+  if (!w) return { ok: false, err: 'No deleted wallet matches this key' };
+  if (liveWallets(kindOf(w)).length >= MAX_WALLETS) return { ok: false, err: 'You can have up to ' + MAX_WALLETS + ' wallets' };
+  S.removed = S.removed.filter((x) => x !== w);
+  w.archived = false; S.wallets.push(w); restoreHeld(); save(); emit('state');
+  return { ok: true, wallet: walletRow(w) };
+}
+// Convert: jual semua token di satu wallet menjadi SOL, lalu kembali ke wallet yang sedang dipakai.
+export function convertWallet(id) {
+  const back = S.wallet, r = switchWallet(id);
+  if (!r.ok) return r;
+  let sold = 0, failed = 0;
+  for (const tid of Object.keys(S.positions)) if (S.positions[tid].qty > 0) (sell(tid, 100, S.preset, true).ok ? sold++ : failed++);
+  switchWallet(back);
+  return { ok: true, sold, failed };
 }
 // Pindah SOL antar wallet milik sendiri. Modal bersih (startBalance) ikut pindah supaya tidak dihitung untung/rugi.
 export function transferWallet(fromId, toId, amount) {
   if (cloudLock()) return lockedErr();
   const a = S.wallets.find((w) => w.id === fromId), b = S.wallets.find((w) => w.id === toId);
   if (!a || !b || a === b) return { ok: false, err: 'Choose two different wallets' };
+  if (!usable(a) || !usable(b)) return { ok: false, err: 'Only Solana wallets can move SOL' };
   const sol = Math.round(amount * 1e4) / 1e4;
   if (!(sol >= 0.001)) return { ok: false, err: 'Minimum is 0.001 SOL' };
   const da = a.id === S.wallet ? S : a.data, db = b.id === S.wallet ? S : b.data;
@@ -431,10 +518,10 @@ export function transferWallet(fromId, toId, amount) {
 }
 // Akun cloud hanya punya satu wallet (server menyimpan satu saldo): pakai wallet utama, dan bersihkan saat sign out.
 export function useMainWallet() {
-  const m = S.wallets[0];
+  const m = S.wallets.find(usable);
   if (m && m.id !== S.wallet) { stashActive(); adoptWallet(m); restoreHeld(); save(); }
 }
-export function resetWallets() { S.wallets = []; S.wallet = ''; ensureWallets(S); }
+export function resetWallets() { S.wallets = []; S.wallet = ''; S.removed = []; ensureWallets(S); }
 
 export function placeOrder(o) {
   const ord = Object.assign({ id: 'o' + Date.now() + Math.random(), status: 'open', ts: Date.now() }, o);

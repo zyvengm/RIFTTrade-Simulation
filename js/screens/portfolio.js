@@ -1,5 +1,5 @@
 // S5 Portfolio: banner, profil, Total Assets + grafik, Buying Power, tab Positions/Trades/Order/Callouts.
-import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD } from '../engine.js';
+import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD, walletCount } from '../engine.js';
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, areaChart, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView } from '../chains.js';
@@ -61,7 +61,7 @@ export function mount(root) {
     <div class="pf-n" data-go="#/profile" role="button"><h2>${esc(S.displayName || S.handle)}</h2><div class="hdl">@${esc(S.handle)}</div>${S.bio ? `<p class="pf-bio">${esc(S.bio)}</p>` : ''}</div>
     <div class="pf-f"><span><b>${S.follow.length}</b> Following</span><span><b>${(S.followers || []).length}</b> Followers</span></div>
     <div class="pf-m" id="meta"></div>
-    <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-wal aria-label="Wallets">${I.wallet}<span id="wc">1/${S.wallets.length}</span>${TRI}</button></div>
+    <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-wal aria-label="Wallets">${I.wallet}<span id="wc">1/${walletCount()}</span>${TRI}</button></div>
     <div class="big"><span id="tot" style="margin-right:auto"></span><div class="tp-rg" role="tablist" aria-label="Chart period">${Object.keys(RANGES).map((k) => `<button role="tab" data-r="${k}">${k}</button>`).join('')}</div><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
     <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
     <div id="chart" class="pf-ch"></div>
@@ -74,7 +74,7 @@ export function mount(root) {
     const held = S.trades.filter((t) => t.held != null);
     const avg = held.length ? held.reduce((a, t) => a + t.held, 0) / held.length : 0;
     $('#meta').innerHTML = `<span>${I.clock}${fmtAge(avg)} avg.hold</span><span>${I.hex}${ms.trades} trades</span><span>${I.cal}joined ${new Date(S.createdAt).getFullYear()}/${String(new Date(S.createdAt).getMonth() + 1).padStart(2, '0')}</span>`;
-    $('#wc').textContent = '1/' + S.wallets.length;
+    $('#wc').textContent = '1/' + walletCount();
     $('#chb').innerHTML = `${chip.icon}${esc(chip.name)}${TRI}`;
     $('#tot').textContent = fmtUsd(inScope ? usd : 0);
     // Selisih akun = nilai total - modal bersih (modal awal dikurangi SOL yang dikirim ke trader), jadi pengiriman bukan kerugian.

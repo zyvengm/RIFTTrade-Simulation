@@ -18,7 +18,7 @@ export function mount(root) {
         <div style="display:flex;gap:14px;align-items:center;padding:8px 16px">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round')}<div><b style="font-size:20px">${esc(S.handle)}</b><div class="pill" style="margin-top:8px;height:32px;font-size:13px;color:var(--mut)">UID: ${String(hashStr(S.handle)).slice(0, 8)} ${I.copy.replace('<svg', '<svg width="14" height="14"')}</div></div></div>
         <div class="rew" data-go="#/rewards"><div><b>Rewards</b><span>Earn credits from <em>trading volume</em></span></div><img src="${LOGO}" alt=""></div>
         <div class="sg">
-          ${item(I.sliders, 'Trade Settings', 'data-ts')}${item(I.bell, 'Notification Settings', 'data-go="#/notify"')}${item(I.wallet, 'Wallet Manager', 'data-wal')}${item(I.shield, 'Security', 'data-sub="sec"')}${item(I.sliders, 'Preferences', 'data-sub="pref"')}${item(I.ban, 'Blacklist', 'data-bl')}${item(I.gift, 'Rewards &amp; Tools', 'data-go="#/rewards"')}${item(I.help, 'Help &amp; Support', 'data-help')}${item(I.info, 'About Us', 'data-about', '1.0.0')}
+          ${item(I.sliders, 'Trade Settings', 'data-ts')}${item(I.bell, 'Notification Settings', 'data-go="#/notify"')}${item(I.wallet, 'Manage Wallets', 'data-go="#/wallets"')}${item(I.shield, 'Security', 'data-sub="sec"')}${item(I.sliders, 'Preferences', 'data-sub="pref"')}${item(I.ban, 'Blacklist', 'data-bl')}${item(I.gift, 'Rewards &amp; Tools', 'data-go="#/rewards"')}${item(I.help, 'Help &amp; Support', 'data-help')}${item(I.info, 'About Us', 'data-about', '1.0.0')}
         </div>`;
     } else if (page === 'pref') {
       root.innerHTML = `${hdr('Preferences', true)}<div class="sg">${tog('quickButton', 'Quick buy button', 'Show the quick buy button on token cards', 'settings')}${tog('sound', 'Sound effects', 'Play a sound on fills and alerts', 'settings')}</div>`;
@@ -36,10 +36,6 @@ export function mount(root) {
     const s = e.target.closest('[data-sub]'); if (s) { page = s.dataset.sub; draw(); return; }
     const tg = e.target.closest('[data-tg]'); if (tg) { const [, k] = tg.dataset.tg.split(':'); const o = S.settings; o[k] = !o[k]; save(); draw(); return; }
     if (e.target.closest('[data-ts]')) return presetSheet();
-    if (e.target.closest('[data-wal]')) {
-      const p = portfolio();
-      return openSheet(`<div class="sh-t">Wallet Manager</div><div class="opt on"><span class="l"><span class="cdot" style="width:40px;height:40px">${I.sol.replace('<svg', '<svg width="20" height="20"')}</span><span>Solana · Main<small>${shortAddr(hashStr(S.handle))}...${shortAddr(hashStr(S.handle) + 1).slice(-4)}</small></span></span><span style="text-align:right">${fmtSol(S.balance, 4)} SOL<small>${fmtUsd(S.balance * SOL_USD())}</small></span></div><div class="mut" style="font-size:13px;margin-top:4px">Virtual wallet. Total assets ${fmtUsd(p.total * SOL_USD())}.</div>`);
-    }
     if (e.target.closest('[data-bl]')) return openSheet(`<div class="sh-t">Blacklist</div><div class="mut" style="padding:20px 0 30px;text-align:center">No blocked tokens or traders.</div>`);
     if (e.target.closest('[data-help]')) return openSheet(`<div class="sh-t">Help &amp; Support</div><p class="mut" style="line-height:1.5">RIFT is a trading simulation. Buy tokens in Trenches or Discover, watch the chart, then sell. Tokens with high dev holding or top-10 concentration rug more often. Reset anytime from Security.</p>`);
     if (e.target.closest('[data-about]')) return openSheet(`<div style="text-align:center"><img src="${LOGO}" width="96" style="image-rendering:pixelated" alt=""><div class="sh-t" style="justify-content:center">RIFT Trade Simulation</div><p class="mut" style="line-height:1.5">A memecoin trading game. Every price, token and trader is generated. Balances are virtual. Not financial advice.</p></div>`);

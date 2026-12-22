@@ -1,5 +1,5 @@
 // Performance: ringkasan hasil trading (24h/7d/30d/All) + kalender PnL harian. Ketuk hari untuk melihat trade-nya.
-import { S, tokens, portfolio, SOL_USD } from '../engine.js';
+import { S, tokens, portfolio, SOL_USD, walletCount } from '../engine.js';
 import { walletsSheet } from '../walletsheet.js';
 import { I, DEFAULT_PFP, avatar, openSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { esc } from '../util.js';
@@ -56,7 +56,7 @@ export function mount(root) {
     const atEnd = m.getFullYear() === now.getFullYear() && m.getMonth() === now.getMonth();
     const atStart = m <= first();
     root.innerHTML = `<div class="hd c"><button class="ib" data-back aria-label="Back">${I.back}</button><div class="ttl">Performance</div><button class="ib" data-shr aria-label="Share">${I.share}</button></div>
-      <div class="pm-top"><div class="pm-sel"><button data-net aria-haspopup="dialog">${LABEL[net] ? I.wallet : chainBadge(net, 22)}${LABEL[net] || net}${TRI}</button><button data-wal>${I.wallet}<span>${net === 'Solana' || LABEL[net] ? '1/' + S.wallets.length : '1'}</span>${TRI}</button></div>
+      <div class="pm-top"><div class="pm-sel"><button data-net aria-haspopup="dialog">${LABEL[net] ? I.wallet : chainBadge(net, 22)}${LABEL[net] || net}${TRI}</button><button data-wal>${I.wallet}<span>${net === 'Solana' || LABEL[net] ? '1/' + walletCount() : '1'}</span>${TRI}</button></div>
         <div class="rng pm-rng" role="tablist">${RANGES.map(([k]) => `<button role="tab" aria-selected="${k === range}" data-r="${k}" class="${k === range ? 'on' : ''}">${k}</button>`).join('')}</div></div>
       <div class="pm-card"><div class="pm-who"><span class="pm-av">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}</span><b>${esc(S.displayName || S.handle)}</b></div>
         <div class="pm-l">Total Return</div><div class="pm-big ${sgn(st.total)}">${money(st.total)}</div>

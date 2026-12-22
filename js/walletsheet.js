@@ -10,17 +10,17 @@ const copy = async (txt) => { try { await navigator.clipboard.writeText(txt); } 
 
 // chainId: chain yang sedang dilihat. Hanya Solana yang disimulasikan, chain lain menampilkan alamat EVM dengan saldo 0.
 export function walletsSheet({ chainId = 'solana', onChange } = {}) {
-  const ch = chainById(chainId), sim = ch.id === 'solana';
+  const ch = chainById(chainId), sim = ch.id === 'solana', kind = sim ? 'solana' : 'evm';
   let pick = S.wallet;
   const locked = walletsLocked();
 
   function html() {
-    const list = walletList();
+    const list = walletList({ kind });
     const rows = list.map((w) => {
       const addr = walletAddress(w.id, ch.id), on = w.id === pick;
       const usd = sim ? w.total * SOL_USD() : 0, sol = sim ? w.total : 0;
       return `<div class="wl-row ${on ? 'on' : ''}" data-id="${w.id}" role="checkbox" aria-checked="${on}" tabindex="0">
-        <span class="wl-av">${avatar({ seed: hashStr(w.id + w.name), hue: w.hue }, 'round s')}<i class="wl-ch">${chainBadge(ch.name, 16)}</i></span>
+        <span class="wl-av">${avatar({ seed: hashStr(w.id), hue: w.hue }, 'round s')}<i class="wl-ch">${chainBadge(ch.name, 16)}</i></span>
         <span class="wl-m"><b>${esc(w.name)}${w.pub ? '<em class="wl-pub">Public</em>' : ''}</b>
           <span class="wl-ad">${shortCA(addr)}<button type="button" data-copy="${addr}" aria-label="Copy address">${I.copy}</button></span></span>
         <span class="wl-v"><b>${fmtUsd(usd)}</b><span><i class="wl-sol">${I.sol}</i>${fmtSol(sol, 4)}</span></span>
@@ -32,6 +32,7 @@ export function walletsSheet({ chainId = 'solana', onChange } = {}) {
       <div class="wl-list">${rows}</div>${note}
       <div class="wl-act"><button type="button" class="btn" data-new ${locked || list.length >= MAX_WALLETS ? 'disabled' : ''}>+ Create wallet</button>
         <button type="button" class="btn" data-xfer ${locked || list.length < 2 || !sim ? 'disabled' : ''}>Transfer</button></div>
+      <button type="button" class="wl-mng" data-manage>Manage wallets ›</button>
       <div class="wl-apply"><button type="button" class="btn w" data-apply>Apply (1)</button></div>`;
   }
 
@@ -45,11 +46,13 @@ export function walletsSheet({ chainId = 'solana', onChange } = {}) {
   sh.addEventListener('click', (e) => {
     if (pickRow(e)) return;
     if (e.target.closest('[data-new]')) {
-      const r = createWallet(); if (!r.ok) return showToast(r.err, 'err');
-      pick = r.wallet.id; draw(); showToast(r.wallet.name + ' created'); return;
+      const r = createWallet(ch.id); if (!r.ok) return showToast(r.err, 'err');
+      if (sim) pick = r.wallet.id; draw(); showToast(r.wallet.name + ' created'); return;
     }
     if (e.target.closest('[data-xfer]')) return transferSheet(() => walletsSheet({ chainId, onChange }), pick);
+    if (e.target.closest('[data-manage]')) { closeSheet(); location.hash = '#/wallets'; return; }
     if (e.target.closest('[data-apply]')) {
+      if (!sim) return closeSheet();
       const r = switchWallet(pick); if (!r.ok) return showToast(r.err, 'err');
       closeSheet();
       if (r.wallet) showToast('Using ' + r.wallet.name);
@@ -60,8 +63,10 @@ export function walletsSheet({ chainId = 'solana', onChange } = {}) {
   return sh;
 }
 
-function transferSheet(back, fromId) {
-  const list = walletList(), a0 = list.find((w) => w.id === fromId) || list[0], b0 = list.find((w) => w.id !== a0.id);
+export function transferSheet(back, fromId, toId) {
+  const list = walletList({ kind: 'solana' });
+  const a0 = list.find((w) => w.id === fromId) || list.find((w) => w.id !== toId && w.total > 0) || list.find((w) => w.id !== toId);
+  const b0 = list.find((w) => w.id === toId) || list.find((w) => w.id !== a0.id);
   const opt = (w, sel) => `<option value="${w.id}" ${sel ? 'selected' : ''}>${esc(w.name)} · ${fmtSol(w.balance, 4)} SOL</option>`;
   const sh = openSheet(`<div class="sh-t">Transfer between wallets</div>
     <label class="wl-l">From</label><select id="tf-a" class="wl-sel">${list.map((w) => opt(w, w.id === a0.id)).join('')}</select>
