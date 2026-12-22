@@ -15,7 +15,7 @@ export const X_ACCOUNTS = [
 export const SOUNDS = ['Mute', 'Ping', 'Coin', 'Bell'];
 
 const DEF = {
-  friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, deposits: true, announce: true,
+  all: true, friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, deposits: true, announce: true,
   brief: true, verified: true, manifesto: false, xTracker: true,
   holdingsPrice: true, watchPrice: true, calloutPrice: true, trending: true,
 };
@@ -42,12 +42,20 @@ export function clearInbox() { S.inbox = []; save(); badge(); }
 let lastPop = 0;
 // kind: ikon di daftar; go: tujuan saat diketuk. popup=false bila engine sudah memunculkan popupnya sendiri.
 export function push(kind, title, body, go = '', popup = true) {
+  if (!prefs().all) return; // saklar utama: tidak masuk kotak masuk dan tidak ada popup
   const list = inbox();
   list.unshift({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ts: Date.now(), kind, title, body, go, read: false });
   if (list.length > 100) list.length = 100;
   save(); badge();
   if (popup && Date.now() - lastPop > 4000) { lastPop = Date.now(); toast(title, 'ok'); }
   window.dispatchEvent(new CustomEvent('rift:inbox'));
+}
+
+// Popup yang dibuat engine (copy trade, price alert) juga mengikuti pengaturan. Konfirmasi trade sendiri tetap tampil.
+export function popupAllowed(msg) {
+  if (msg.startsWith('Copied @')) return prefs().all && alertOn('solana', 'copy');
+  if (msg.startsWith('Alert: ')) return prefs().all;
+  return true;
 }
 
 // ---------- suara ----------
@@ -209,7 +217,7 @@ function rankCheck() {
 }
 
 function xCheck() {
-  if (!prefs().xTracker) return;
+  if (!prefs().all || !prefs().xTracker) return;
   const on = X_ACCOUNTS.filter((a) => xPref(a.id).push); if (!on.length) return;
   const a = rand(on);
   push('x', a.name + ' posted', rand(a.lines), '');

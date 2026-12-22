@@ -112,7 +112,7 @@ document.addEventListener('click', (e) => {
 });
 
 E.subscribe((type, data) => {
-  if (type === 'toast') showToast(data.msg, data.kind);
+  if (type === 'toast' && notifier.popupAllowed(data.msg)) showToast(data.msg, data.kind);
   if (type === 'tick') { if (cur && cur.tick) cur.tick(); if (det && det.tick) det.tick(); }
   if (type === 'state') { if (cur && cur.state) cur.state(); if (det && det.state) det.state(); }
 });

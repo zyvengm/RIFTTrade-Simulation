@@ -62,7 +62,7 @@ export function mount(root, { arg } = {}) {
   const sub = ['callouts', 'trades', 'price', 'x'].includes(arg) ? arg : '';
   function draw() {
     if (!sub) {
-      root.innerHTML = `<div class="nt">${head('Notification Settings')}<div class="nt-tabs" role="tablist">${[['general', 'General'], ['chain', 'Chain Alerts']].map(([k, l]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>${tab === 'general' ? general() : chainList()}</div>`;
+      root.innerHTML = `<div class="nt">${head('Notification Settings')}${tog('all', 'All notifications', prefs().all ? 'Turn off to silence everything in General and Chain Alerts' : 'Everything is silenced. Your choices below are kept.')}<div class="nt-tabs" role="tablist">${[['general', 'General'], ['chain', 'Chain Alerts']].map(([k, l]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>${tab === 'general' ? general() : chainList()}</div>`;
     } else if (sub === 'x') root.innerHTML = `<div class="nt">${head('X Tracker Alerts', sw('xTracker', prefs().xTracker, 'X Tracker alerts'))}${xPage()}</div>`;
     else root.innerHTML = `<div class="nt">${head({ callouts: "Friends' Callouts", trades: "Friends' Trades", price: 'Price Alerts' }[sub])}${sub === 'price' ? price() : friends(sub)}</div>`;
   }
