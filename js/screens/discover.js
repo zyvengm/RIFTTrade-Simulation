@@ -28,7 +28,7 @@ let tab = 'watch', q = '', grp = 'all', tfI = loadTf(), sortI = 0, desc = true, 
 export function mount(root) {
   root.innerHTML = `
     <div class="hd"><button data-go="#/portfolio" aria-label="Profile">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round s')}</button>
-      <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker" value="" autocomplete="off"></div>
+      <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker / CA" value="" autocomplete="off"></div>
       <button class="ib" data-go="#/rewards" aria-label="Rewards">${I.gift}</button>
       <button class="ib" data-bell aria-label="Notifications">${I.bell}</button></div>
     <div class="dc-bal"><b id="bal"></b></div>
@@ -71,7 +71,7 @@ export function mount(root) {
     // Semua token simulasi berasal dari Solana; chain lain belum punya token.
     if (!chainHasTokens(chain)) return [];
     const ql = q.toLowerCase();
-    const match = (t) => !ql || (t.sym + ' ' + t.name).toLowerCase().includes(ql);
+    const match = (t) => !ql || (t.sym + ' ' + t.name + ' ' + t.ca).toLowerCase().includes(ql);
     if (tab === 'watch') {
       const r = listTokens((t) => S.watch.includes(t.id) && match(t) && (!pads.length || pads.includes(t.launchpad)));
       return r.sort((a, b) => (sortVal(b) - sortVal(a)) * (desc ? 1 : -1));
