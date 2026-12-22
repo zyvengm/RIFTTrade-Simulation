@@ -5,9 +5,10 @@ import { presetSheet, quickSheet } from '../sheets.js';
 import { selectChainsSheet, allChainIds, chainFilterLabel } from '../chainfilter.js';
 import { translate, showTranslated, translationSheet, TRANSLATE_ICON } from '../translate.js';
 import { defaultFF, ffActive, friendsFilterSheet } from '../friendsfilter.js';
+import { defaultCF, cfActive, cfPass, calloutFilterSheet } from '../calloutfilter.js';
 import { fmtUsd, fmtAge, cls, esc } from '../util.js';
 
-let tab = 'callouts', sub = 'activity', order = 'Latest', chains = allChainIds(), ff = defaultFF();
+let tab = 'callouts', sub = 'activity', order = 'Latest', chains = allChainIds(), ff = defaultFF(), cf = defaultCF();
 // Like hanya berlaku selama halaman terbuka: callout dibuat ulang (id baru) setiap aplikasi dimuat.
 const liked = new Set();
 // Callout yang tampilannya dibalik (terjemahan <-> asli) lewat tautan kecil di bawah teksnya.
@@ -66,16 +67,16 @@ export function mount(root) {
       let rows;
       if (friends) rows = friendItems();
       else {
-        const cs = callouts.slice();
+        const cs = callouts.filter((c) => cfPass(cf, c));
         if (order === 'Hot') cs.sort((a, b) => gainOf(b) - gainOf(a));
         rows = cs.map((c) => ({ c, kind: 'callout' }));
       }
       if (!chains.includes('solana')) rows = []; // semua token simulasi ada di Solana
       const chev = I.chevD.replace('<svg', '<svg width="12" height="12"');
       const ordBtn = friends ? '' : `<button class="pill" data-ord>${order} ${chev}</button>`;
-      const ffOn = friends && ffActive(ff) ? ' style="box-shadow:inset 0 0 0 1px #a78bfa"' : '';
+      const fOn = (friends ? ffActive(ff) : cfActive(cf)) ? ' style="box-shadow:inset 0 0 0 1px #a78bfa"' : '';
       const hint = friends && !rows.length && !S.follow.length && !Object.keys(S.copy).length ? '<p style="text-align:center;color:var(--mut,#9a9a9a);font-size:13px;margin:0 24px">Follow traders on the Traders tab to fill your feed</p>' : '';
-      body.innerHTML = `<div class="tb"><button class="pill" data-chains>${I.globe.replace('<svg', '<svg width="18" height="18"')}${chainFilterLabel(chains)} ${chev}</button>${ordBtn}<span class="sp"></span><button class="pill sq" data-tl aria-label="Translation display">${TRANSLATE_ICON}</button><button class="pill sq"${friends ? ' data-ff' : ''}${ffOn} aria-label="Filter">${I.filter}</button></div>` +
+      body.innerHTML = `<div class="tb"><button class="pill" data-chains>${I.globe.replace('<svg', '<svg width="18" height="18"')}${chainFilterLabel(chains)} ${chev}</button>${ordBtn}<span class="sp"></span><button class="pill sq" data-tl aria-label="Translation display">${TRANSLATE_ICON}</button><button class="pill sq" ${friends ? 'data-ff' : 'data-cf'}${fOn} aria-label="Filter">${I.filter}</button></div>` +
         (rows.length ? rows.slice(0, 25).map(({ c, kind }) => post(c, kind)).join('') : emptyState('No Data', friends ? friendsIllo : undefined) + hint);
     } else {
       const ev = [];
@@ -104,6 +105,7 @@ export function mount(root) {
     if (e.target.closest('[data-ord]')) return selectSheet('Sort by', ['Hot', 'Latest'], order, (v) => { order = v; draw(); });
     if (e.target.closest('[data-tl]')) return translationSheet(draw);
     if (e.target.closest('[data-ff]')) return friendsFilterSheet(ff, (v) => { ff = v; draw(); });
+    if (e.target.closest('[data-cf]')) return calloutFilterSheet(cf, (v) => { cf = v; draw(); });
     if (e.target.closest('[data-q]')) return quickSheet(draw);
     if (e.target.closest('[data-pp]')) { S.preset = (S.preset + 1) % 3; draw(); return; }
     if (e.target.closest('[data-pg]')) presetSheet(draw);
