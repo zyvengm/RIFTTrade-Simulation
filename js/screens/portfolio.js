@@ -1,23 +1,24 @@
 // S5 Portfolio: banner, profil, Total Assets + grafik, Buying Power, tab Positions/Trades/Order/Callouts.
-import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD, walletCount } from '../engine.js';
+import { S, tokens, portfolio, posValue, sell, myStats, SOL_USD, walletCount } from '../engine.js';
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, areaChart, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
-import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
+import { fmtUsd, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView, chainById, chainIcon } from '../chains.js';
 import { moveFundsSheet } from '../movefunds.js';
 import { walletsSheet } from '../walletsheet.js';
+import { TABS_CSS, orderBar, orderList, calloutsView, tabsClick } from './pf-tabs.js';
 
 // Mode PnL (Unrealized / Total Return) disimpan supaya tetap sama setelah refresh.
 const MODE_KEY = 'rift.pnlMode';
 function loadMode() { try { return localStorage.getItem(MODE_KEY) === 'total' ? 'total' : 'unrealized'; } catch (e) { return 'unrealized'; } }
 function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* abaikan */ } }
-// Satuan Buying Power + Trades: 'usd' atau 'native' (koin asli chain yang dipilih). Disimpan.
+// Satuan Buying Power, Positions, dan Trades: 'usd' atau 'native' (koin asli chain yang dipilih). Disimpan.
 const UNIT_KEY = 'rift.unit';
 function loadUnit() { try { return localStorage.getItem(UNIT_KEY) === 'usd' ? 'usd' : 'native'; } catch (e) { return 'native'; } }
 function saveUnit(u) { try { localStorage.setItem(UNIT_KEY, u); } catch (e) { /* abaikan */ } }
 const NATIVE = { solana: 'SOL', bsc: 'BNB', robinhood: 'ETH', base: 'ETH', hyperevm: 'HYPE', ethereum: 'ETH', elysium: 'Elysium', xlayer: 'OKB', arbitrum: 'ETH', avalanche: 'AVAX', stable: 'USDT0', arc: 'USDC', megaeth: 'ETH', monad: 'MON' };
 const ARROWS = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 0114-4M18 2.500V6h-3.500M20 14a8 8 0 01-14 4M6 21.500V18h3.500"/></svg>';
 const CSS = `<style>
-.pf-unit{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;background:#1c1c1c;color:#fff;cursor:pointer}
+.pf-unit{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:auto;border:0;border-radius:50%;background:#1c1c1c;color:#fff;cursor:pointer}
 .pf-unit>span{position:absolute;display:flex;font-size:11px;font-weight:800}
 .tr-row{display:flex;gap:14px;padding-left:16px;cursor:pointer}
 .tr-row>.av{margin-top:14px}
@@ -28,13 +29,14 @@ const CSS = `<style>
 .tr-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;margin-left:8px;background:rgba(127,127,127,.15)}
 </style>`;
 // view = pilihan di sheet View Assets: 'total' | 'public' | id chain. Aset hanya ada di Solana, chain lain kosong.
-let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false, view = loadAssetView(), unit = loadUnit(), side = 'All';
+let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), view = loadAssetView(), unit = loadUnit(), side = 'All';
 const TRI = '<i class="tri"></i>';
 const RANGES = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, All: Infinity };
 let range = 'All';
 const viewChain = () => (view === 'total' || view === 'public' ? 'solana' : view);
 // Nilai (dalam SOL) menurut satuan terpilih.
 const amt = (sol) => (unit === 'usd' ? fmtUsd(sol * SOL_USD()) : `${fmtSolSub(sol)} ${NATIVE[viewChain()] || 'SOL'}`);
+const unitButton = () => `<button class="pf-unit" data-unit aria-label="Switch between USD and ${NATIVE[viewChain()] || 'SOL'}">${ARROWS}<span>${unit === 'usd' ? '$' : chainIcon(chainById(viewChain()), 12)}</span></button>`;
 
 // Titik grafik PnL (USD). 24h/7d/30d: PnL realized kumulatif dari penjualan dalam rentang itu.
 // All: realized sejak awal, ditutup dengan selisih akun saat ini (termasuk posisi terbuka) = angka di bawah total.
@@ -60,7 +62,8 @@ function pnlSeries(accountDiff, n = 60) {
 // Total Return = Unrealized + Realized (hasil jual sebagian/seluruhnya) untuk token yang sama.
 //                Persennya dihitung dari TOTAL modal yang pernah dipakai di token itu
 //                (modal tersisa + modal bagian yang sudah dijual), bukan dari modal tersisa saja.
-const sg = (v) => (v >= 0 ? '+' : '-') + fmtUsd(Math.abs(v) * SOL_USD());
+const sg = (v) => (v >= 0 ? '+' : '-') + amt(Math.abs(v));
+const usdSg = (v) => (v >= 0 ? '+' : '-') + fmtUsd(Math.abs(v) * SOL_USD());
 const sumBy = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
 function soldMap() {
   const m = {};
@@ -75,7 +78,7 @@ function calc(id, sm) {
 }
 
 export function mount(root) {
-  root.innerHTML = CSS + `
+  root.innerHTML = CSS + TABS_CSS + `
     <div class="pf-top"${S.banner ? ` style="background-image:url('${S.banner}')"` : ''}><button class="ib" data-go="#/settings">${I.hex}</button><span class="sp"></span><button class="ib" data-tab="trades">${I.clock}</button><button class="ib" data-shr>${I.share}</button><button class="ib" data-go="#/rewards">${I.gift}</button></div>
     <div class="pf-av" data-go="#/profile" role="button" aria-label="Edit profile">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}<span class="ed">${I.pen}</span></div>
     <div class="pf-n" data-go="#/profile" role="button"><h2>${esc(S.displayName || S.handle)}</h2><div class="hdl">@${esc(S.handle)}</div>${S.bio ? `<p class="pf-bio">${esc(S.bio)}</p>` : ''}</div>
@@ -117,8 +120,9 @@ export function mount(root) {
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     const swap = I.swap.replace('<svg', '<svg width="14" height="14"');
     const metric = ps !== 'open' ? `<span class="chip on">Realized</span>` : `<button class="chip on" data-sort aria-label="Switch PnL metric">${pnlMode === 'total' ? 'Total Return' : 'Unrealized'}${swap}</button>`;
-    el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on" data-sortr>${sortBy}${TRI}</button><button class="ib flt ${hideSmall ? 'act' : ''}" data-hide aria-label="Hide small positions">${I.listfilter}</button></div>`
-      : tab === 'trades' ? `<div class="tb"><button class="pill" data-side>${side}${TRI}</button><span class="sp"></span><button class="pf-unit" data-unit aria-label="Switch between USD and ${NATIVE[viewChain()] || 'SOL'}">${ARROWS}<span>${unit === 'usd' ? '$' : chainIcon(chainById(viewChain()), 12)}</span></button></div>` : '';
+    el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on" data-sortr>${sortBy}${TRI}</button>${unitButton()}</div>`
+      : tab === 'trades' ? `<div class="tb"><button class="pill" data-side>${side}${TRI}</button><span class="sp"></span>${unitButton()}</div>`
+      : tab === 'order' ? orderBar() : '';
   }
   // Ringkasan di atas daftar posisi: berubah mengikuti mode (Unrealized / Total Return) dan tab (Open / Closed).
   function summary(all, c) {
@@ -131,7 +135,7 @@ export function mount(root) {
       if (!cl.length) return '';
       const re = sumBy(cl, (id) => c[id].realized), inv = sumBy(cl, (id) => c[id].invested);
       const w = cl.filter((id) => c[id].realized > 0).length;
-      return box('Realized PnL (closed)', re, inv ? (re / inv) * 100 : null, `${w} win · ${cl.length - w} loss`, `Invested ${fmtUsd(inv * SOL_USD())}`);
+      return box('Realized PnL (closed)', re, inv ? (re / inv) * 100 : null, `${w} win · ${cl.length - w} loss`, `Invested ${amt(inv)}`);
     }
     if (!live.length) return '';
     const up = live.filter((id) => c[id].un >= 0).length, cnt = `${up} up · ${live.length - up} down`;
@@ -139,10 +143,10 @@ export function mount(root) {
       // Total Return mencakup semua token yang pernah dibeli, termasuk yang sudah ditutup.
       const pnl = sumBy(all, (id) => c[id].total), inv = sumBy(all, (id) => c[id].invested);
       const un = sumBy(live, (id) => c[id].un), re = sumBy(all, (id) => c[id].realized);
-      return box('Total Return (all positions)', pnl, inv ? (pnl / inv) * 100 : null, `Realized ${sg(re)} · Unrealized ${sg(un)}`, `Invested ${fmtUsd(inv * SOL_USD())}<br>${cnt}`);
+      return box('Total Return (all positions)', pnl, inv ? (pnl / inv) * 100 : null, `Realized ${sg(re)} · Unrealized ${sg(un)}`, `Invested ${amt(inv)}<br>${cnt}`);
     }
     const un = sumBy(live, (id) => c[id].un), cost = sumBy(live, (id) => c[id].open), val = sumBy(live, (id) => c[id].value);
-    return box('Unrealized PnL (open)', un, cost ? (un / cost) * 100 : null, cnt, `Value ${fmtUsd(val * SOL_USD())}<br>Cost ${fmtUsd(cost * SOL_USD())}`);
+    return box('Unrealized PnL (open)', un, cost ? (un / cost) * 100 : null, cnt, `Value ${amt(val)}<br>Cost ${amt(cost)}`);
   }
   function body() {
     const list = $('#list'), sumEl = $('#sum');
@@ -157,8 +161,7 @@ export function mount(root) {
       const sm = soldMap(), all = Object.keys(S.positions), c = {};
       all.forEach((id) => { c[id] = calc(id, sm); });
       sumEl.innerHTML = summary(all, c);
-      let ids = all.filter((id) => (ps === 'open' ? c[id].live : !c[id].live && c[id].realized !== 0));
-      if (hideSmall && ps === 'open') ids = ids.filter((id) => c[id].value * SOL_USD() >= 1);
+      const ids = all.filter((id) => (ps === 'open' ? c[id].live : !c[id].live && c[id].realized !== 0));
       const m = {};
       ids.forEach((id) => {
         const x = c[id];
@@ -173,24 +176,21 @@ export function mount(root) {
       list.innerHTML = ids.length ? ids.map((id) => {
         const p = S.positions[id], t = tokens.get(id), x = c[id], { pnl, pct } = m[id];
         const real = ps === 'open' && pnlMode === 'total' && x.realized ? `<div class="${cls(x.realized)}" style="font-size:12px">Realized ${sg(x.realized)}</div>` : '';
-        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${fmtUsd(x.open * SOL_USD())} · ${fmtUsd(x.value * SOL_USD())}` : `Closed · Invested ${fmtUsd(x.invested * SOL_USD())}`}</div>${real}</div>
+        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${amt(x.open)} · ${amt(x.value)}` : `Closed · Invested ${amt(x.invested)}`}</div>${real}</div>
           <div class="r"><b class="${cls(pnl)}">${sg(pnl)}</b>${pct != null ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span>` : ''}${ps === 'open' ? `<br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
       }).join('') : emptyState('No Holdings', emptyWalletIllo);
     } else if (tab === 'trades') {
       const rows = S.trades.filter((t) => side === 'All' || t.side === side.toLowerCase()).slice(0, 80);
       list.innerHTML = rows.length ? rows.map((t) => `<div class="tr-row" ${t.tokenId && tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="tr-b"><div><b>${esc(t.sym)}</b><span class="tr-tag ${t.side === 'buy' ? 'up' : 'dn'}">${t.side === 'buy' ? 'Buy' : 'Sell'}</span><br><small>${fmtAge(Date.now() - t.ts)} ago${t.qty != null ? ' · ' + fmtNum(t.qty) : ''} &nbsp;MC ${fmtUsd(t.mc)}</small></div>
-        <div class="tr-r"><b>${amt(t.sol)}</b>${t.pnl != null ? `<span class="${cls(t.pnl)}" style="font-size:13px">${t.pnl >= 0 ? '+' : '-'}${amt(Math.abs(t.pnl))}</span>` : ''}</div></div></div>`).join('') : emptyState();
-    } else if (tab === 'order') {
-      const os = S.orders.filter((o) => o.status === 'open');
-      list.innerHTML = (os.length ? os.map((o) => `<div class="pos-row"><div class="m"><b>${esc(o.sym)} <span class="tag">${o.type === 'buy' ? 'Buy dip' : o.type === 'tp' ? 'Take profit' : 'Stop loss'}</span></b><div>Trigger MC ${fmtUsd(o.trigMc)} · ${o.type === 'buy' ? o.sol + ' SOL' : o.pct + '%'}</div></div><button class="btn sm" data-cancel="${o.id}">Cancel</button></div>`).join('') : '') +
-        (S.alerts.length ? `<div class="sec-t" style="padding:0 16px;font-size:16px">Alerts</div>` + S.alerts.map((a) => `<div class="pos-row"><div class="m"><b>${esc(a.sym)} <span class="tag">${a.rule.replace('_', ' ')}</span></b><div>Target ${a.rule.startsWith('mc') ? fmtUsd(a.target) : '$' + a.target} ${a.fired ? '· fired' : ''}</div></div></div>`).join('') : '') || emptyState();
-    } else list.innerHTML = emptyState();
+        <div class="tr-r"><b>${amt(t.sol)}</b>${t.pnl != null ? `<span class="${cls(t.pnl)}" style="font-size:13px">${sg(t.pnl)}</span>` : ''}</div></div></div>`).join('') : emptyState();
+    } else if (tab === 'order') list.innerHTML = orderList();
+    else list.innerHTML = calloutsView();
   }
   // Rincian PnL akun: Total PnL = Realized + Unrealized + biaya/lainnya.
   function pnlSheet() {
     const p = portfolio(), equity = p.total, net = S.startBalance, total = equity - net;
     const re = S.realized, un = p.unrealized, other = total - re - un;
-    const row = (label, note, v, strong) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span><span${strong ? ' style="font-weight:700"' : ''}>${label}</span><div class="mut" style="font-size:12px">${note}</div></span><b class="${cls(v)}"${strong ? ' style="font-size:17px"' : ''}>${sg(v)}</b></div>`;
+    const row = (label, note, v, strong) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span><span${strong ? ' style="font-weight:700"' : ''}>${label}</span><div class="mut" style="font-size:12px">${note}</div></span><b class="${cls(v)}"${strong ? ' style="font-size:17px"' : ''}>${usdSg(v)}</b></div>`;
     const plain = (label, note, v) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span>${label}<div class="mut" style="font-size:12px">${note}</div></span><b>${fmtUsd(v * SOL_USD())}</b></div>`;
     openSheet(`<div class="sh-t">PnL breakdown</div>
       ${plain('Total assets', 'Buying power + nilai posisi terbuka', equity)}
@@ -216,6 +216,7 @@ export function mount(root) {
     viewAssetsSheet(view, usd, (v) => { view = v; saveAssetView(v); head(); sub(); body(); });
   }
   root.addEventListener('click', (e) => {
+    if (tabsClick(e, () => { sub(); body(); })) return;
     const r = e.target.closest('[data-r]'); if (r) { range = r.dataset.r; head(); return; }
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; sub(); body(); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; sub(); body(); return; }
@@ -223,13 +224,11 @@ export function mount(root) {
     if (e.target.closest('[data-unit]')) { unit = unit === 'usd' ? 'native' : 'usd'; saveUnit(unit); head(); sub(); body(); return; }
     if (e.target.closest('[data-side]')) return selectSheet('Trades', ['All', 'Buy', 'Sell'], side, (v) => { side = v; sub(); body(); });
     const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); const rr = sell(s.dataset.sell, 100); if (!rr.ok) showToast(rr.err, 'err'); head(); body(); return; }
-    const c = e.target.closest('[data-cancel]'); if (c) { cancelOrder(c.dataset.cancel); return; }
     if (e.target.closest('[data-shr]')) return shareCard();
-    if (e.target.closest('[data-wal]')) return walletsSheet({ chainId: view === 'total' || view === 'public' ? 'solana' : view, onChange: () => { head(); sub(); body(); } });
+    if (e.target.closest('[data-wal]')) return walletsSheet({ chainId: viewChain(), onChange: () => { head(); sub(); body(); } });
     if (e.target.closest('[data-assets]')) return assetsSheet();
     if (e.target.closest('[data-pnl]')) { if (assetViewHasTokens(view)) pnlSheet(); return; }
     if (e.target.closest('[data-sort]')) { pnlMode = pnlMode === 'total' ? 'unrealized' : 'total'; saveMode(pnlMode); sub(); body(); return; }
-    if (e.target.closest('[data-hide]')) { hideSmall = !hideSmall; sub(); body(); return; }
     if (e.target.closest('[data-cal]')) { location.hash = '#/performance'; return; }
     if (e.target.closest('[data-sortr]')) return selectSheet('Sort by', ['Recent', 'Gainers', 'Losers', 'Biggest'], sortBy, (v) => { sortBy = v; sub(); body(); }, ['Newest positions first', 'Highest PnL first (follows Unrealized / Total Return)', 'Lowest PnL first (follows Unrealized / Total Return)', 'Largest position value first']);
     if (e.target.closest('[data-more]')) return moveFundsSheet();
