@@ -1,8 +1,10 @@
 // Daftar chain untuk filter Discover dan sheet View Assets di Portfolio (urutan mengikuti sheet referensi).
 // Logo diambil dari assets/chains/<file>.png. Kalau file gagal dimuat, tampil lingkaran berhuruf.
+// Harga koin native tiap chain berasal dari CoinGecko (js/price.js).
 // Catatan: market simulasi RIFT hanya berjalan di Solana. Chain lain bisa dipilih tetapi belum punya token/aset.
 import { I, openSheet, closeSheet } from './ui.js';
 import { esc, fmtUsd } from './util.js';
+import { coinPrice } from './price.js';
 
 export const CHAINS = [
   { id: 'all', name: 'All Chain', globe: true },
@@ -35,11 +37,20 @@ export function chainIcon(c, size = 40) {
   return `<span style="${base};background:#2a2a2a;color:#fff;font-weight:700;font-size:${Math.round(size * 0.45)}px">${letter}<img src="assets/chains/${c.file}.png" alt="" loading="lazy" onerror="this.style.display='none'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></span>`;
 }
 
+// Baris harga koin native sebuah chain, misalnya "ETH $3,120 +1.2%". Kosong bila datanya belum ada (CoinGecko belum menjawab).
+const fmtP = (v) => (v >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(2) : v.toPrecision(3));
+export function chainPriceLine(id) {
+  const p = coinPrice(id);
+  if (!p) return '';
+  const c = p.chg == null ? '' : ` <span class="${p.chg >= 0 ? 'up' : 'dn'}">${p.chg >= 0 ? '+' : ''}${p.chg.toFixed(1)}%</span>`;
+  return `${p.sym} $${fmtP(p.usd)}${c}`;
+}
+
 // Semua token di simulasi berasal dari Solana; "All Chain" dan "Solana" menampilkan semuanya.
 export const chainHasTokens = (id) => id === 'all' || id === 'solana';
 
 export function chainSheet(current, onPick) {
-  const row = (c) => `<div class="opt ${c.id === current ? 'on' : ''}" data-ch="${c.id}"><span class="l">${chainIcon(c, 40)}<span>${esc(c.name)}</span></span><i class="radio"></i></div>`;
+  const row = (c) => { const pl = chainPriceLine(c.id); return `<div class="opt ${c.id === current ? 'on' : ''}" data-ch="${c.id}"><span class="l">${chainIcon(c, 40)}<span>${esc(c.name)}${pl ? `<small>${pl}</small>` : ''}</span></span><i class="radio"></i></div>`; };
   const web = WEBVIEW_CHAINS.length ? `<p class="mut" style="margin:14px 0 10px;line-height:1.4">The following chain will open in WebView mode.</p>${WEBVIEW_CHAINS.map(row).join('')}` : '';
   const sh = openSheet(`<div class="sh-t">Select Chain</div><div style="max-height:62vh;overflow-y:auto;overscroll-behavior:contain">${CHAINS.map(row).join('')}${web}</div>`);
   sh.addEventListener('click', (e) => { const d = e.target.closest('[data-ch]'); if (d) { closeSheet(); onPick(d.dataset.ch); } });
@@ -65,11 +76,11 @@ export function assetViewChip(v) {
 }
 // usd: total aset akun dalam USD (semua ada di Solana). Chain lain tampil $0.00.
 export function assetsSheet(current, usd, onPick) {
-  const wal = (n) => `<small style="display:flex;align-items:center;gap:6px">${I.wallet.replace('<svg', '<svg width="15" height="15"')}${n}</small>`;
+  const wal = (n, extra) => `<small style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${I.wallet.replace('<svg', '<svg width="15" height="15"')}${n}${extra ? ` · ${extra}` : ''}</small>`;
   const top = (id, name, note) => `<div class="opt ${current === id ? 'on' : ''}" data-av="${id}"><span>${name}<small>${note}</small></span><span class="inl ${current === id ? '' : 'mut'}">${fmtUsd(usd)} <i class="radio"></i></span></div>`;
   const row = (c) => {
     const has = chainHasTokens(c.id), on = current === c.id;
-    return `<div class="opt ${on ? 'on' : ''}" data-av="${c.id}"><span class="l">${chainIcon(c, 40)}<span>${esc(c.name)}${wal(has ? '1/1' : '1')}</span></span><span class="inl ${on ? '' : 'mut'}">${fmtUsd(has ? usd : 0)} <i class="radio"></i></span></div>`;
+    return `<div class="opt ${on ? 'on' : ''}" data-av="${c.id}"><span class="l">${chainIcon(c, 40)}<span>${esc(c.name)}${wal(has ? '1/1' : '1', chainPriceLine(c.id))}</span></span><span class="inl ${on ? '' : 'mut'}">${fmtUsd(has ? usd : 0)} <i class="radio"></i></span></div>`;
   };
   const list = CHAINS.slice(1).concat(WEBVIEW_CHAINS);
   const sh = openSheet(`<div class="sh-t">View Assets</div><div style="max-height:62vh;overflow-y:auto;overscroll-behavior:contain">${top('total', 'Total Assets', 'Everything you hold')}${top('public', 'Public Wallets', 'Assets the public can see')}${list.map(row).join('')}</div>`);
