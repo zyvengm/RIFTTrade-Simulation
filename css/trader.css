@@ -38,7 +38,9 @@
 .tp-cal svg { width: 17px; height: 17px; }
 .tp-dl { font-size: 15px; font-weight: 600; margin-top: 4px; }
 .tp-ch { padding-top: 6px; }
-.tp-ch svg { width: 100%; height: auto; }
+.tp-ch svg, .pf-ch svg { display: block; width: 100%; height: auto; }
+.pf-ch { padding: 0 0 8px; }
+.big .tp-rg { margin: 0 8px; font-weight: 400; line-height: 1.2; }
 .tp-bp { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-top: 1px solid #222; border-bottom: 1px solid #222; }
 .tp-bp span { color: #818181; font-size: 16px; }
 .tp-bp b { font-size: 21px; font-weight: 800; }

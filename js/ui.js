@@ -116,6 +116,17 @@ export function emptyState(msg = 'No Data', art = emptyIllo) {
   return `<div class="empty">${art()}<div>${esc(msg)}</div></div>`;
 }
 
+// Grafik garis selebar layar dengan isian titik-titik. Hijau bila titik akhir >= 0, merah bila rugi.
+export function areaChart(pts) {
+  const W = 390, H = 150, lo = Math.min(...pts), hi = Math.max(...pts), flat = hi - lo < 1e-9;
+  const color = pts[pts.length - 1] < -0.005 ? 'var(--dn)' : 'var(--up)', pid = pts[pts.length - 1] < -0.005 ? 'acdn' : 'acup';
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * (W - 14), flat ? H / 2 : H - 10 - ((v - lo) / (hi - lo)) * (H - 24)]);
+  const line = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join('');
+  const [ex, ey] = xy[xy.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="PnL chart"><defs><pattern id="${pid}" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="${color}" opacity=".38"/></pattern></defs>
+    <path d="${line}L${ex.toFixed(1)} ${H}L0 ${H}Z" fill="url(#${pid})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="8" fill="${color}" opacity=".18"/><circle cx="${ex}" cy="${ey}" r="4.500" fill="${color}"/></svg>`;
+}
+
 // ---- sheet ----
 const sheets = () => document.getElementById('sheets');
 export function openSheet(html, onMount) {

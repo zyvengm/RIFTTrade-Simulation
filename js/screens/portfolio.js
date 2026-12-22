@@ -1,6 +1,6 @@
 // S5 Portfolio: banner, profil, Total Assets + grafik, Buying Power, tab Positions/Trades/Order/Callouts.
 import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD } from '../engine.js';
-import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
+import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, areaChart, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView } from '../chains.js';
 import { moveFundsSheet } from '../movefunds.js';
@@ -12,6 +12,27 @@ function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /*
 // view = pilihan di sheet View Assets: 'total' | 'public' | id chain. Aset hanya ada di Solana, chain lain kosong.
 let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false, view = loadAssetView();
 const TRI = '<i class="tri"></i>';
+const RANGES = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, All: Infinity };
+let range = 'All';
+
+// Titik grafik PnL (USD). 24h/7d/30d: PnL realized kumulatif dari penjualan dalam rentang itu.
+// All: realized sejak awal, ditutup dengan selisih akun saat ini (termasuk posisi terbuka) = angka di bawah total.
+function pnlSeries(accountDiff, n = 60) {
+  const now = Date.now(), px = SOL_USD();
+  const sells = S.trades.filter((t) => t.side === 'sell' && t.pnl != null).sort((a, b) => a.ts - b.ts);
+  const start = range === 'All' ? Math.min(S.createdAt || now - RANGES['24h'], sells.length ? sells[0].ts : now) - 60e3 : now - RANGES[range];
+  const inR = sells.filter((t) => t.ts >= start);
+  // Riwayat trade dibatasi; sisa realized yang lebih lama dihitung di titik awal supaya "All" tetap cocok.
+  const older = range === 'All' ? S.realized - inR.reduce((a, t) => a + t.pnl, 0) : 0;
+  let i = 0, sum = older;
+  const pts = Array.from({ length: n }, (_, k) => {
+    const t = start + ((now - start) * k) / (n - 1);
+    while (i < inR.length && inR[i].ts <= t) sum += inR[i++].pnl;
+    return k ? sum * px : 0;
+  });
+  if (range === 'All') pts[n - 1] = accountDiff;
+  return pts;
+}
 
 // ---------- Hitungan PnL ----------
 // Unrealized   = nilai sekarang - modal yang masih tertanam (hanya posisi terbuka).
@@ -40,8 +61,9 @@ export function mount(root) {
     <div class="pf-f"><span><b>${S.follow.length}</b> Following</span><span><b>0</b> Followers</span></div>
     <div class="pf-m" id="meta"></div>
     <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-assets>${I.wallet}<span id="wc">1/1</span>${TRI}</button></div>
-    <div class="big"><span id="tot"></span><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
+    <div class="big"><span id="tot" style="margin-right:auto"></span><div class="tp-rg" role="tablist" aria-label="Chart period">${Object.keys(RANGES).map((k) => `<button role="tab" data-r="${k}">${k}</button>`).join('')}</div><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
     <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
+    <div id="chart" class="pf-ch"></div>
     <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-more aria-label="Move funds">${I.more}</button></div></div>
     <div class="tabs pft" id="tt" style="padding-top:0"><button data-t="positions">Positions</button><button data-t="trades">Trades</button><button data-t="order">Order</button><button data-t="callouts">Callouts</button></div>
     <div id="sub" class="pfsub"></div><div id="sum"></div><div id="list"></div>`;
@@ -59,6 +81,13 @@ export function mount(root) {
     $('#dl').innerHTML = inScope
       ? `<span style="color:${d >= 0 ? 'var(--up)' : 'var(--dn)'}">${d >= 0 ? '+' : '-'}${fmtUsd(Math.abs(d))}</span> <span class="mut" style="font-size:12px;margin-left:4px">${base > 0 ? fmtPct(pct) + ' · ' : ''}details ›</span>`
       : '<span class="mut">+$0.00</span>';
+    const pts = inScope ? pnlSeries(d) : [0, 0];
+    $('#chart').innerHTML = areaChart(pts);
+    root.querySelectorAll('[data-r]').forEach((b) => { const on = b.dataset.r === range; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    if (inScope && range !== 'All') { // periode pendek: tampilkan PnL realized dalam periode itu
+      const v = pts[pts.length - 1], neg = v <= -0.005;
+      $('#dl').innerHTML = `<span style="color:${neg ? 'var(--dn)' : 'var(--up)'}">${neg ? '-' : '+'}${fmtUsd(Math.abs(v))}</span> <span class="mut" style="font-size:12px;margin-left:4px">realized ${range} · details ›</span>`;
+    }
     $('#bp').innerHTML = inScope ? fmtSolSub(S.balance) + ' SOL' : '0';
   }
   function sub() {
@@ -163,6 +192,7 @@ export function mount(root) {
     viewAssetsSheet(view, usd, (v) => { view = v; saveAssetView(v); head(); sub(); body(); });
   }
   root.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-r]'); if (r) { range = r.dataset.r; head(); return; }
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; sub(); body(); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; sub(); body(); return; }
     const p = e.target.closest('[data-ps]'); if (p) { ps = p.dataset.ps; sub(); body(); return; }

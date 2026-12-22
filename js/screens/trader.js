@@ -1,6 +1,6 @@
 // Profil publik trader simulasi (#/trader/<id>): dibuka dengan mengetuk foto profil trader.
 import { S, SOL_USD, callouts, tokens, toggleFollow, toggleCopy } from '../engine.js';
-import { I, pixelSrc, avatar, openSheet, closeSheet, selectSheet, showToast, emptyState } from '../ui.js';
+import { I, pixelSrc, avatar, areaChart, openSheet, closeSheet, selectSheet, showToast, emptyState } from '../ui.js';
 import { CLANS, RANGES, board } from '../leaders.js';
 import { profileData, series } from '../traderdata.js';
 import { esc, hashStr, fmtNum, fmtUsd, fmtAge, fmtTime } from '../util.js';
@@ -35,16 +35,6 @@ const DECO = '<svg class="tp-deco" viewBox="0 0 200 90" fill="none" stroke="curr
 const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.500M8 7.200l4-3.700 4 3.700"/><path d="M5 12v6.500A2.500 2.500 0 007.500 21h9a2.500 2.500 0 002.500-2.500V12"/></svg>';
 const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4L3 11.500l5.500 2L11 20l3-4.500 4.500 3z"/><path d="M8.500 13.500L17 8"/></svg>';
 const CHEV_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg>';
-
-// Grafik garis selebar layar dengan isian titik-titik.
-function chart(pts) {
-  const W = 390, H = 150, lo = Math.min(...pts), hi = Math.max(...pts), k = hi - lo || 1;
-  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * (W - 14), H - 10 - ((v - lo) / k) * (H - 24)]);
-  const line = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join('');
-  const [ex, ey] = xy[xy.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="PnL chart"><defs><pattern id="tpdot" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--up)" opacity=".38"/></pattern></defs>
-    <path d="${line}L${ex.toFixed(1)} ${H}L0 ${H}Z" fill="url(#tpdot)"/><path d="${line}" fill="none" stroke="var(--up)" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="8" fill="var(--up)" opacity=".18"/><circle cx="${ex}" cy="${ey}" r="4.500" fill="var(--up)"/></svg>`;
-}
 
 export function mount(root, { arg } = {}) {
   let d = arg && profileData(arg);
@@ -93,7 +83,7 @@ export function mount(root, { arg } = {}) {
   }
   function graph() {
     root.querySelectorAll('[data-r]').forEach((b) => { const on = b.dataset.r === range; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    $('#chart').innerHTML = chart(series(d, range));
+    $('#chart').innerHTML = areaChart(series(d, range));
   }
 
   function openRows() {
