@@ -1,6 +1,7 @@
 // Notification Settings (#/notify[/sub]) dan kotak masuk notifikasi (#/inbox).
 import { S, bots, save } from '../engine.js';
 import { I, userAvatar, selectSheet, emptyState } from '../ui.js';
+import { chainList, mountChain, setAll, allOn } from './chain-alerts.js';
 import { prefs, inbox, markRead, clearInbox, unread, X_ACCOUNTS, SOUNDS, xPref, setXPref, playSound } from '../notify.js';
 import { esc, fmtAge } from '../util.js';
 
@@ -32,12 +33,6 @@ function general() {
     ${tog('manifesto', 'Manifesto Alerts', 'Alerts for RIFT paid Manifesto')}
     ${link('x', 'X Tracker Alerts', 'Tweet alerts &amp; sounds for followed accounts', p.xTracker ? 'On' : 'Off')}`;
 }
-const chain = () => `${sec('Solana')}
-  ${tog('chainNew', 'New Tokens', 'A token just launched')}
-  ${tog('chainAlmost', 'Almost Bonded', 'A token is close to completing its bonding curve')}
-  ${tog('chainRug', 'Rug Alerts', 'A token you hold gets rugged')}
-  <p class="nt-note">All simulated tokens live on Solana, so other chains have no alerts.</p>`;
-
 // Sub-halaman Friends' Callouts / Trades: saklar utama + daftar trader yang diikuti (bisa dibisukan satu-satu).
 function friends(kind) {
   const p = prefs(), key = kind === 'callouts' ? 'friendsCallouts' : 'friendsTrades', muted = kind === 'callouts' ? 'mutedCallouts' : 'mutedTrades';
@@ -63,14 +58,16 @@ const xPage = () => `<label class="search nt-search">${I.search}<input id="xq" p
   <p class="nt-note">These accounts are fictional. Posts are part of the simulation.</p>`;
 
 export function mount(root, { arg } = {}) {
+  if (/^[cwt]-/.test(arg || '')) return mountChain(root, arg);
   const sub = ['callouts', 'trades', 'price', 'x'].includes(arg) ? arg : '';
   function draw() {
     if (!sub) {
-      root.innerHTML = `<div class="nt">${head('Notification Settings')}<div class="nt-tabs" role="tablist">${[['general', 'General'], ['chain', 'Chain Alerts']].map(([k, l]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>${tab === 'general' ? general() : chain()}</div>`;
+      root.innerHTML = `<div class="nt">${head('Notification Settings')}<div class="nt-tabs" role="tablist">${[['general', 'General'], ['chain', 'Chain Alerts']].map(([k, l]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>${tab === 'general' ? general() : chainList()}</div>`;
     } else if (sub === 'x') root.innerHTML = `<div class="nt">${head('X Tracker Alerts', sw('xTracker', prefs().xTracker, 'X Tracker alerts'))}${xPage()}</div>`;
     else root.innerHTML = `<div class="nt">${head({ callouts: "Friends' Callouts", trades: "Friends' Trades", price: 'Price Alerts' }[sub])}${sub === 'price' ? price() : friends(sub)}</div>`;
   }
   root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-all]')) { setAll(!allOn()); draw(); return; }
     const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; draw(); return; }
     const s = e.target.closest('[data-k]') || (e.target.closest('[data-row]') && e.target.closest('[data-row]').querySelector('[data-k]'));
     if (s) {

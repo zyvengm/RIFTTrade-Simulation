@@ -2,6 +2,7 @@
 // Semua kejadian bersifat simulasi. Kategori yang dimatikan tidak masuk kotak masuk dan tidak memunculkan popup.
 import { S, save, subscribe, toast, tokens, bots, callouts, posValue } from './engine.js';
 import { board } from './leaders.js';
+import { chain, alertOn, wallet, inRange } from './chainalerts.js';
 
 // Akun X fiktif untuk X Tracker Alerts (bukan orang sungguhan).
 export const X_ACCOUNTS = [
@@ -17,7 +18,6 @@ const DEF = {
   friendsCallouts: true, friendsTrades: true, newFollowers: true, leaderboard: true, deposits: true, announce: true,
   brief: true, verified: true, manifesto: false, xTracker: true,
   holdingsPrice: true, watchPrice: true, calloutPrice: true, trending: true,
-  chainNew: false, chainAlmost: false, chainRug: true,
 };
 export function prefs() {
   const n = S.notif || (S.notif = {});
@@ -71,22 +71,34 @@ const tok = (id) => '#/token/' + id;
 const holding = new Map(); // bot -> token yang "dibelinya" (untuk notifikasi jual)
 const base = new Map();    // kunci harga -> MC acuan
 let status = null;         // id token -> { status, rugged }
-const almostSeen = new Set(); // status bisa bolak-balik new/almost: cukup sekali per token
-let lastAlmost = 0, n = 0, sentSeen = null, followSeen = null, followBack = [], trendAt = new Map(), lastVerified = 0, lastNew = 0;
+const seen = new Set(), gapAt = {};
+let verifyQueue = [], n = 0, sentSeen = null, followSeen = null, followBack = [], trendAt = new Map(), lastVerified = 0;
 
 const live = () => [...tokens.values()].filter((t) => !t.rugged);
 
+// Transaksi simulasi trader yang diikuti. Harus lolos saklar Friends' Trades dan pengaturan Tracked Wallet Solana.
 function friendTrade() {
-  const p = prefs();
-  const ids = S.follow.filter((id) => !p.mutedTrades.includes(id));
-  if (!ids.length) return;
-  const b = bots.find((x) => x.id === rand(ids)); if (!b) return;
-  const had = tokens.get(holding.get(b.id));
-  if (had && Math.random() < 0.5) { holding.delete(b.id); push('trade', '@' + b.handle + ' sold ' + had.sym, 'Friend trade', tok(had.id)); return; }
-  const pool = live(); if (!pool.length) return;
-  const t = rand(pool), sol = (0.1 + Math.random() * 2.4).toFixed(2);
-  holding.set(b.id, t.id);
-  push('trade', '@' + b.handle + ' bought ' + t.sym, sol + ' SOL', tok(t.id));
+  if (!S.follow.length) return;
+  const id = rand(S.follow), b = bots.find((x) => x.id === id); if (!b) return;
+  const had = holding.get(id), old = had && tokens.get(had.id);
+  let t, sol, type, title;
+  if (old && Math.random() < 0.5) {
+    type = Math.random() < 0.5 ? 'Sell Partial' : 'Sell All';
+    t = old; sol = type === 'Sell All' ? had.sol : had.sol / 2;
+    if (type === 'Sell All') holding.delete(id); else had.sol -= sol;
+    title = '@' + b.handle + (type === 'Sell All' ? ' sold all ' : ' sold some ') + t.sym;
+  } else {
+    const more = old && Math.random() < 0.5, pool = live();
+    if (!more && !pool.length) return;
+    t = more ? old : rand(pool); sol = 0.1 + Math.random() * Math.random() * 14;
+    type = more ? 'Buy More' : 'First Buy';
+    holding.set(id, { id: t.id, sol: sol + (more ? had.sol : 0) });
+    title = '@' + b.handle + (more ? ' bought more ' : ' bought ') + t.sym;
+  }
+  const p = prefs(), c = chain('solana'), w = wallet('solana', id);
+  if (!p.friendsTrades || p.mutedTrades.includes(id) || !alertOn('solana', 'wallet') || !w.display) return;
+  if (!c.types.includes(type) || !inRange(sol, c.vol) || !inRange(t.mc / 1000, c.mc)) return;
+  push('trade', title, sol.toFixed(2) + ' SOL', tok(t.id), w.push);
 }
 
 function newFollower(b, why) {
@@ -115,18 +127,62 @@ function chainCheck() {
   if (first) status = new Map();
   for (const t of tokens.values()) {
     const old = status.get(t.id);
-    status.set(t.id, { status: t.status, rugged: !!t.rugged });
+    status.set(t.id, { status: t.status, devPct: t.devPct, rugged: !!t.rugged });
     if (first) continue;
     if (!old) {
-      if (p.chainNew && now - lastNew > 60e3) { lastNew = now; push('chain', 'New token: ' + t.sym, 'Just launched on Solana', tok(t.id)); }
       if (p.manifesto && Math.random() < 0.08) push('announce', t.sym + ' published a Manifesto', 'Paid Manifesto (simulated)', tok(t.id));
       continue;
     }
-    if (old.status !== 'migrated' && t.status === 'migrated' && p.verified && now - lastVerified > 45e3) { lastVerified = now; push('verified', t.sym + ' is now RIFT Verified', 'It completed the bonding curve', tok(t.id)); }
-    if (old.status === 'new' && t.status === 'almost' && p.chainAlmost && !almostSeen.has(t.id) && now - lastAlmost > 30e3) { almostSeen.add(t.id); lastAlmost = now; push('chain', t.sym + ' is almost bonded', 'Solana', tok(t.id)); }
-    if (!old.rugged && t.rugged && p.chainRug && S.positions[t.id] && S.positions[t.id].qty > 0) push('chain', t.sym + ' was rugged', 'You still hold this token', tok(t.id));
+    if (old.status !== 'migrated' && t.status === 'migrated') {
+      if (alertOn('solana', 'completed')) push('chain', t.sym + ' completed its launch', 'Migrating to DEX', tok(t.id));
+      verifyQueue.push({ id: t.id, at: now + 60e3 });
+    }
   }
   for (const id of status.keys()) if (!tokens.has(id)) status.delete(id);
+  // "RIFT Verified": token yang sudah migrasi dan masih hidup semenit kemudian.
+  verifyQueue = verifyQueue.filter((q) => {
+    if (q.at > now) return true;
+    const t = tokens.get(q.id);
+    if (t && !t.rugged && p.verified && now - lastVerified > 45e3) { lastVerified = now; push('verified', t.sym + ' is now RIFT Verified', 'Still trading after migration', tok(t.id)); }
+    return false;
+  });
+}
+
+// Sekali per kunci dan paling cepat tiap `gap` ms per jenis, supaya tidak membanjiri.
+function once(kind, key, gap) {
+  const now = Date.now();
+  if (now - (gapAt[kind] || 0) < gap || seen.has(kind + key)) return false;
+  gapAt[kind] = now; seen.add(kind + key);
+  return true;
+}
+function trenchCheck() {
+  const c = chain('solana');
+  for (const [view, want] of [['new', (t) => t.status !== 'migrated'], ['mig', (t) => t.status === 'migrated']]) {
+    const f = c[view];
+    if (!f.on || !alertOn('solana', 'on')) continue;
+    const t = live().find((x) => want(x) && !seen.has('tr' + view + x.id) && inRange(x.mc / 1000, f.mc) && inRange(x.vol / 1000, f.vol) && inRange((Date.now() - x.born) / 60e3, f.age));
+    if (t && once('tr' + view, t.id, 20e3)) push('chain', (view === 'new' ? 'New: ' : 'Migrated: ') + t.sym, 'Matches your Trenches alert, MC $' + Math.round(t.mc / 1000) + 'K', tok(t.id));
+  }
+}
+function signalCheck() {
+  if (alertOn('solana', 'smart')) { // aliran bersih dari transaksi terbaru tiap token
+    const top = live().map((t) => ({ t, net: t.feed.filter((f) => Date.now() - f.ts < 60e3).reduce((a, f) => a + (f.side === 'buy' ? f.usd : -f.usd), 0) })).sort((a, b) => b.net - a.net)[0];
+    if (top && top.net > 500 && once('smart', top.t.id, 90e3)) push('trend', 'Smart money is buying ' + top.t.sym, '+$' + Math.round(top.net).toLocaleString('en-US') + ' net inflow in 1 minute', tok(top.t.id));
+  }
+  if (alertOn('solana', 'kol')) { // KOL = 30 teratas papan 7 hari
+    const kol = new Set(board('7d').slice(0, 30).map((r) => r.id));
+    const by = new Map();
+    callouts.forEach((c) => { if (kol.has(c.bot) && Date.now() - c.ts < 300e3) by.set(c.tokenId, (by.get(c.tokenId) || new Set()).add(c.bot)); });
+    for (const [id, who] of by) {
+      const t = tokens.get(id);
+      if (t && !t.rugged && who.size >= 2 && once('kol', id, 90e3)) { push('trend', 'KOL net inflow: ' + t.sym, who.size + ' top traders called it recently', tok(id)); break; }
+    }
+  }
+  if (alertOn('solana', 'cto')) { // developer sudah tidak memegang token: komunitas mengambil alih
+    const pool = live().filter((t) => t.devPct < 0.5 && Date.now() - t.born > 120e3);
+    const t = pool.length && rand(pool);
+    if (t && Math.random() < 0.3 && once('cto', t.id, 180e3)) push('chain', t.sym + ' community takeover', 'The developer holds nothing; holders are running it', tok(t.id));
+  }
 }
 
 // Ringkasan pagi (05-12) dan malam (18-05), sekali per periode.
@@ -175,7 +231,9 @@ function tick() {
   n++;
   chainCheck();
   if (n % 3 === 0) priceCheck();
-  if (n % 5 === 0 && prefs().friendsTrades && Math.random() < 0.3) friendTrade();
+  if (n % 5 === 0 && Math.random() < 0.3) friendTrade();
+  if (n % 5 === 2) trenchCheck();
+  if (n % 15 === 7) signalCheck();
   if (n % 10 === 0) { rankCheck(); briefCheck(); }
   if (n % 90 === 45) xCheck();
   followBack = followBack.filter((f) => {
@@ -208,7 +266,7 @@ export function start() {
       const m = data.msg;
       if (m.startsWith('Alert: ')) push('price', m.slice(7), 'Your price alert', '', false);
       else if (m.startsWith('Order filled') || m.startsWith('Order failed')) push('trade', m, 'Limit order', '#/portfolio', false);
-      else if (m.startsWith('Copied @')) push('trade', m, 'Copy trade', '#/portfolio', false);
+      else if (m.startsWith('Copied @') && alertOn('solana', 'copy')) push('trade', m, 'Copy trade', '#/portfolio', false);
     }
   });
 }

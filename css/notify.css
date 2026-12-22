@@ -44,3 +44,38 @@
 .nt-ic svg { width: 18px; height: 18px; }
 [data-bell] { position: relative; }
 body.has-unread [data-bell]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--dn); border: 2px solid #000; }
+
+/* Chain Alerts */
+.nt-master { display: flex; align-items: center; gap: 14px; padding: 17px 18px; background: #171717; }
+.nt-chain { gap: 12px; }
+.nt-chain .nt-t b { font-size: 16px; font-weight: 500; }
+.nt-tabs { overflow-x: auto; scrollbar-width: none; }
+.nt-tabs button { white-space: nowrap; flex: none; }
+.nt-grp { padding: 18px 18px 0; }
+.nt-grp h3 { margin: 0 0 10px; font-size: 14px; font-weight: 500; color: #9a9a9a; }
+.nt-g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nt-op { position: relative; min-height: 38px; padding: 4px; border: 1px solid #262626; border-radius: 9px; font-size: 13.500px; overflow: hidden; }
+.nt-op.on { border-color: #e8e8e8; font-weight: 600; }
+.nt-op.chk.on::after { content: '✓'; position: absolute; top: 0; right: 0; width: 17px; height: 12px; border-radius: 0 0 0 6px; background: #f2f2f2; color: #000; font-size: 10px; line-height: 12px; }
+.nt-rng { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.nt-rng em { font-style: normal; color: #818181; font-size: 13.500px; }
+.nt-rng label { flex: 1; min-width: 0; display: flex; align-items: center; height: 38px; padding: 0 12px; border: 1px solid #262626; border-radius: 9px; }
+.nt-rng input { flex: 1; min-width: 0; width: 100%; background: none; border: 0; outline: 0; text-align: right; padding-right: 6px; }
+.nt-rng label:focus-within { border-color: var(--pri); }
+.nt-rng span { color: #6a6a6a; font-size: 13.500px; }
+.nt-foot { position: sticky; bottom: 0; margin-top: auto; padding: 24px 18px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #050505 30%); }
+.nt { display: flex; flex-direction: column; }
+.nt-gh { padding: 14px 18px 0; }
+.nt-chip { display: inline-block; padding: 6px 12px; border-radius: 15px; background: #2a2a2a; font-size: 13px; }
+.nt-gb { display: flex; align-items: center; gap: 8px; padding: 12px 18px 0; }
+.nt-gb b { flex: 1; min-width: 0; font-size: 14.500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-gb button { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 1px solid #262626; border-radius: 15px; font-size: 12.500px; font-weight: 600; white-space: nowrap; }
+.nt-gb svg { width: 15px; height: 15px; }
+.nt-cols.w { grid-template-columns: 1fr 40px 40px; }
+.nt-x.w { grid-template-columns: 36px 1fr 40px 40px; }
+.nt-ic2 { width: 34px; height: 34px; justify-self: center; border-radius: 50%; background: #1b1b1b; display: grid; place-items: center; color: #6a6a6a; }
+.nt-ic2.on { color: #fff; background: #2a2a2a; }
+.nt-ic2 svg { width: 17px; height: 17px; }
+.nt-note + .nt-foot { margin-top: auto; }
+/* dengan flex column, baris tetap memakai lebar penuh dikurangi tepi */
+.nt > * { flex-shrink: 0; }
