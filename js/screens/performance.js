@@ -13,6 +13,8 @@ const empty = () => !['Solana', 'Total', 'Public'].includes(net); // jaringan la
 
 const sgn = (v) => (v > 0.004 ? 'up' : v < -0.004 ? 'dn' : '');
 const money = (v, plus = false) => { const a = Math.abs(v), s = a.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return (v < -0.004 ? '-' : plus && v > 0.004 ? '+' : '') + '$' + s; };
+// Volume di kartu dibuat ringkas supaya tidak keluar dari kartu: $251K, $1.2M.
+const shortMoney = (v) => (v < 1e3 ? money(v) : '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: v >= 1e4 && v < 1e6 ? 0 : 1 }).format(v));
 // Kompak untuk sel kalender yang sempit.
 const cell = (v) => { const a = Math.abs(v), sg = v < -0.004 ? '-' : v > 0.004 ? '+' : ''; if (a < 0.005) return '0'; if (a >= 1e6) return sg + (a / 1e6).toFixed(1) + 'M'; if (a >= 1e4) return sg + (a / 1e3).toFixed(1) + 'K'; if (a >= 1e3) return sg + (a / 1e3).toFixed(2) + 'K'; return sg + (a >= 100 ? a.toFixed(0) : a.toFixed(2)); };
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -61,7 +63,7 @@ export function mount(root) {
       <div class="pm-card"><div class="pm-who"><span class="pm-av">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}</span><b>${esc(S.displayName || S.handle)}</b></div>
         <div class="pm-l">Total Return</div><div class="pm-big ${sgn(st.total)}">${money(st.total)}</div>
         <div class="pm-grid"><div><small>Unrealized Return</small><b class="${sgn(st.unreal)}">${money(st.unreal)}</b></div><div><small>Realized Return</small><b class="${sgn(st.realized)}">${money(st.realized)}</b></div>
-          <div><small>Win Rate</small><b>${st.win == null ? '--' : st.win.toFixed(1) + '%'}</b></div><div><small>Volume</small><b>${money(st.vol)}</b></div></div></div>
+          <div><small>Win Rate</small><b>${st.win == null ? '--' : st.win.toFixed(1) + '%'}</b></div><div><small>Volume</small><b>${shortMoney(st.vol)}</b></div></div></div>
       <div class="pm-mh"><div><h3>${m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3><div class="pm-mr">Monthly Return <b class="${sgn(monthly)}">${money(monthly)}</b></div></div>
         <div class="pm-nav"><button data-m="-1" aria-label="Previous month" ${atStart ? 'disabled' : ''}>${I.back}</button><button data-m="1" aria-label="Next month" ${atEnd ? 'disabled' : ''} style="transform:scaleX(-1)">${I.back}</button></div></div>
       <div class="pm-w">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span>${x}</span>`).join('')}</div>
@@ -76,7 +78,7 @@ export function mount(root) {
     const pnl = tr.reduce((a, t) => a + (t.side === 'sell' && t.pnl != null ? t.pnl : 0), 0) * px, vol = tr.reduce((a, t) => a + t.sol, 0) * px;
     const wins = tr.filter((t) => t.side === 'sell' && t.pnl > 0).length, sells = tr.filter((t) => t.side === 'sell').length;
     openSheet(`<div class="sh-t">${date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</div>
-      ${tr.length ? `<div class="pm-ds"><div><small>Realized</small><b class="${sgn(pnl)}">${money(pnl, true)}</b></div><div><small>Trades</small><b>${tr.length}</b></div><div><small>Win rate</small><b>${sells ? ((wins / sells) * 100).toFixed(0) + '%' : '--'}</b></div><div><small>Volume</small><b>${money(vol)}</b></div></div>
+      ${tr.length ? `<div class="pm-ds"><div><small>Realized</small><b class="${sgn(pnl)}">${money(pnl, true)}</b></div><div><small>Trades</small><b>${tr.length}</b></div><div><small>Win rate</small><b>${sells ? ((wins / sells) * 100).toFixed(0) + '%' : '--'}</b></div><div><small>Volume</small><b>${shortMoney(vol)}</b></div></div>
       <div class="pm-dl">${tr.map((t) => `<div class="pos-row" ${tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="m"><b>${esc(t.sym)} <span class="${t.side === 'buy' ? 'up' : 'dn'}" style="font-size:13px">${t.side.toUpperCase()}</span></b><div>${new Date(t.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</div></div>
         <div class="r"><b>${money(t.sol * px)}</b>${t.pnl != null && t.side === 'sell' ? `<span class="${sgn(t.pnl)}" style="font-size:13px">${money(t.pnl * px, true)}</span>` : ''}</div></div>`).join('')}</div>`
         : '<p class="mut" style="text-align:center;padding:26px 0 18px">No trades on this day.</p>'}`);
