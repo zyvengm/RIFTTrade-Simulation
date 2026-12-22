@@ -1,11 +1,12 @@
 // S5 Portfolio: banner, profil, Total Assets + grafik, Buying Power, tab Positions/Trades/Order/Callouts.
 import { S, tokens, portfolio, posValue, sell, myStats, SOL_USD, walletCount } from '../engine.js';
-import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, areaChart, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
+import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
 import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView, chainById, chainIcon } from '../chains.js';
 import { moveFundsSheet } from '../movefunds.js';
 import { walletsSheet } from '../walletsheet.js';
 import { TABS_CSS, orderBar, orderList, calloutsView, tabsClick } from './pf-tabs.js';
+import { series, drawEquity, attachScrub, fmtScrub } from '../equity.js';
 
 // Mode PnL (Unrealized / Total Return) disimpan supaya tetap sama setelah refresh.
 const MODE_KEY = 'rift.pnlMode';
@@ -46,6 +47,7 @@ let kinds = KINDS.map((k) => k[0]);
 const TRI = '<i class="tri"></i>';
 const RANGES = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, All: Infinity };
 let range = 'All';
+const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const viewChain = () => (view === 'total' || view === 'public' ? 'solana' : view);
 // Nilai (dalam SOL) menurut satuan terpilih.
 const amt = (sol) => (unit === 'usd' ? fmtUsd(sol * SOL_USD()) : `${fmtSolSub(sol)} ${NATIVE[viewChain()] || 'SOL'}`);
@@ -53,25 +55,6 @@ const unitButton = () => `<button class="pf-unit" data-unit aria-label="Switch b
 // Posisi Closed tidak punya "Value", jadi pilihan itu kembali ke Recent.
 const sortNow = () => (ps === 'closed' && sortBy === 'Value' ? 'Recent' : sortBy);
 const stamp = (ts) => { const d = new Date(ts), p = (n) => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-
-// Titik grafik PnL (USD). 24h/7d/30d: PnL realized kumulatif dari penjualan dalam rentang itu.
-// All: realized sejak awal, ditutup dengan selisih akun saat ini (termasuk posisi terbuka) = angka di bawah total.
-function pnlSeries(accountDiff, n = 60) {
-  const now = Date.now(), px = SOL_USD();
-  const sells = S.trades.filter((t) => t.side === 'sell' && t.pnl != null).sort((a, b) => a.ts - b.ts);
-  const start = range === 'All' ? Math.min(S.createdAt || now - RANGES['24h'], sells.length ? sells[0].ts : now) - 60e3 : now - RANGES[range];
-  const inR = sells.filter((t) => t.ts >= start);
-  // Riwayat trade dibatasi; sisa realized yang lebih lama dihitung di titik awal supaya "All" tetap cocok.
-  const older = range === 'All' ? S.realized - inR.reduce((a, t) => a + t.pnl, 0) : 0;
-  let i = 0, sum = older;
-  const pts = Array.from({ length: n }, (_, k) => {
-    const t = start + ((now - start) * k) / (n - 1);
-    while (i < inR.length && inR[i].ts <= t) sum += inR[i++].pnl;
-    return k ? sum * px : 0;
-  });
-  if (range === 'All') pts[n - 1] = accountDiff;
-  return pts;
-}
 
 // ---------- Hitungan PnL ----------
 // Unrealized   = nilai sekarang - modal yang masih tertanam (hanya posisi terbuka).
@@ -103,32 +86,50 @@ export function mount(root) {
     <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-wal aria-label="Wallets">${I.wallet}<span id="wc">1/${walletCount()}</span>${TRI}</button></div>
     <div class="big"><span id="tot" style="margin-right:auto"></span><div class="tp-rg" role="tablist" aria-label="Chart period">${Object.keys(RANGES).map((k) => `<button role="tab" data-r="${k}">${k}</button>`).join('')}</div><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>
     <div id="dl" class="dl" data-pnl role="button" aria-label="PnL breakdown" style="cursor:pointer"></div>
-    <div id="chart" class="pf-ch"></div>
+    <div id="chart" class="pfa-ch"><canvas class="pfa-cv" id="eqcv" aria-label="Account value chart"></canvas></div>
     <div class="bp"><span class="k">Buying Power</span><div class="v"><span id="bp"></span><button class="ib" data-more aria-label="Move funds">${I.more}</button></div></div>
     <div class="tabs pft" id="tt" style="padding-top:0"><button data-t="positions">Positions</button><button data-t="trades">Trades</button><button data-t="order">Order</button><button data-t="callouts">Callouts</button></div>
     <div id="sub" class="pfsub"></div><div id="sum"></div><div id="list"></div>`;
   const $ = (s) => root.querySelector(s);
+  // ---------- Nilai akun, PnL rentang, dan grafik ----------
+  // pts = riwayat nilai akun untuk rentang terpilih (titik terakhir = nilai live). Menggeser grafik menampilkan nilai dan PnL di titik itu.
+  let pts = [], xs = [], scrubIdx = -1;
+  const pnlOf = (p) => p.v - p.k;
+  const rangeUp = () => (pts.length < 2 ? true : pnlOf(pts[pts.length - 1]) - pnlOf(pts[0]) >= 0);
+  function show(i) { // i = -1: nilai terkini
+    const px = SOL_USD(), el = $('#dl');
+    if (!assetViewHasTokens(view)) { $('#tot').textContent = money(0); el.innerHTML = '<span class="mut">+$0.00</span>'; return; }
+    const j = i < 0 ? pts.length - 1 : i;
+    $('#tot').textContent = money((i < 0 || !pts[j] ? portfolio().total : pts[j].v) * px);
+    if (pts.length < 2 || !pts[j]) { el.innerHTML = '<span class="mut">--</span>'; return; }
+    let d = (pnlOf(pts[j]) - pnlOf(pts[0])) * px;
+    if (Math.abs(d) < 0.005) d = 0;
+    const up = d >= 0, col = up ? 'var(--up)' : 'var(--dn)', amount = `<span style="color:${col}">${up ? '+' : '-'}${money(Math.abs(d))}</span>`;
+    if (i >= 0) { el.innerHTML = `${amount}<span class="pfa-dt">${fmtScrub(range, pts[j].t)}</span>`; return; }
+    // Persen terhadap modal bersih (All) atau nilai di awal rentang.
+    const base = (range === 'All' ? S.startBalance : pts[0].v) * px;
+    el.innerHTML = `${amount} <span class="mut" style="font-size:12px;margin-left:4px">${base > 0 ? fmtPct((d / base) * 100) + ' · ' : ''}details ›</span>`;
+  }
+  const paint = (i) => { xs = drawEquity($('#eqcv'), pts, { up: rangeUp(), idx: i }); };
+  function top() {
+    if (scrubIdx >= 0 || scrub.active()) return; // jangan ganggu saat jari/mouse di grafik
+    pts = assetViewHasTokens(view) ? series(range, { t: Date.now(), v: portfolio().total, k: S.startBalance }) : [];
+    root.querySelectorAll('[data-r]').forEach((b) => { const on = b.dataset.r === range; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    show(-1); paint(-1);
+  }
+  const scrub = attachScrub($('#eqcv'), {
+    xs: () => xs,
+    onMove: (i) => { if (i === scrubIdx) return; scrubIdx = i; show(i); paint(i); },
+    onEnd: () => { scrubIdx = -1; top(); },
+  });
   function head() {
-    const p = portfolio(), ms = myStats(), usd = p.total * SOL_USD(), inScope = assetViewHasTokens(view), chip = assetViewChip(view);
+    const ms = myStats(), inScope = assetViewHasTokens(view), chip = assetViewChip(view);
     const held = S.trades.filter((t) => t.held != null);
     const avg = held.length ? held.reduce((a, t) => a + t.held, 0) / held.length : 0;
     $('#meta').innerHTML = `<span>${I.clock}${fmtAge(avg)} avg.hold</span><span>${I.hex}${ms.trades} trades</span><span>${I.cal}joined ${new Date(S.createdAt).getFullYear()}/${String(new Date(S.createdAt).getMonth() + 1).padStart(2, '0')}</span>`;
     $('#wc').textContent = '1/' + walletCount();
     $('#chb').innerHTML = `${chip.icon}${esc(chip.name)}${TRI}`;
-    $('#tot').textContent = fmtUsd(inScope ? usd : 0);
-    // Selisih akun = nilai total - modal bersih (modal awal dikurangi SOL yang dikirim ke trader), jadi pengiriman bukan kerugian.
-    const base = S.startBalance * SOL_USD(), d = Math.abs(usd - base) < 0.005 ? 0 : usd - base;
-    const pct = base > 0 ? (d / base) * 100 : 0;
-    $('#dl').innerHTML = inScope
-      ? `<span style="color:${d >= 0 ? 'var(--up)' : 'var(--dn)'}">${d >= 0 ? '+' : '-'}${fmtUsd(Math.abs(d))}</span> <span class="mut" style="font-size:12px;margin-left:4px">${base > 0 ? fmtPct(pct) + ' · ' : ''}details ›</span>`
-      : '<span class="mut">+$0.00</span>';
-    const pts = inScope ? pnlSeries(d) : [0, 0];
-    $('#chart').innerHTML = areaChart(pts);
-    root.querySelectorAll('[data-r]').forEach((b) => { const on = b.dataset.r === range; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    if (inScope && range !== 'All') { // periode pendek: tampilkan PnL realized dalam periode itu
-      const v = pts[pts.length - 1], neg = v <= -0.005;
-      $('#dl').innerHTML = `<span style="color:${neg ? 'var(--dn)' : 'var(--up)'}">${neg ? '-' : '+'}${fmtUsd(Math.abs(v))}</span> <span class="mut" style="font-size:12px;margin-left:4px">realized ${range} · details ›</span>`;
-    }
+    top();
     $('#bp').innerHTML = amt(inScope ? S.balance : 0);
   }
   function sub() {
@@ -253,7 +254,7 @@ export function mount(root) {
   }
   root.addEventListener('click', (e) => {
     if (tabsClick(e, () => { sub(); body(); })) return;
-    const r = e.target.closest('[data-r]'); if (r) { range = r.dataset.r; head(); return; }
+    const r = e.target.closest('[data-r]'); if (r) { range = r.dataset.r; scrubIdx = -1; head(); return; }
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; sub(); body(); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; sub(); body(); return; }
     const p = e.target.closest('[data-ps]'); if (p) { ps = p.dataset.ps; sub(); body(); return; }
