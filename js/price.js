@@ -1,7 +1,7 @@
 // Harga asli (USD) diambil dari browser pemain.
 // Sumber utama: CoinGecko, satu permintaan untuk koin native SEMUA chain sekaligus (harga + perubahan 24 jam).
-// Cadangan khusus SOL kalau CoinGecko gagal: Coinbase, Kraken, Binance (balapan, yang tercepat dipakai).
-import { CONFIG } from './config.js';
+// Lewat proxy /api/prices (api/prices.js, Vercel) yang memegang API key di server; kalau proxy tidak ada,
+// langsung ke CoinGecko dengan kuota publik. Cadangan khusus SOL: Coinbase, Kraken, Binance (balapan).
 
 const KEY = 'rift.solprice';
 const TKEY = 'rift.coinprices';
@@ -10,6 +10,7 @@ const CG = 'https://api.coingecko.com/api/v3';
 // Koin yang membayar gas di tiap chain (id chain = id di js/chains.js, coin = id koin di CoinGecko).
 // Banyak chain memakai koin yang sama: Base, Arbitrum, Robinhood Chain, MegaETH memakai ETH; Elysium memakai HYPE.
 // Arc membayar gas dengan USDC dan Stable dengan USDT0 (dipantau lewat harga USDT yang ter-peg 1:1).
+// Daftar koin yang diizinkan juga ada di api/prices.js; ubah keduanya bersamaan.
 export const NATIVE = {
   solana: { coin: 'solana', sym: 'SOL' },
   bsc: { coin: 'binancecoin', sym: 'BNB' },
@@ -35,17 +36,18 @@ try {
   if (o && o.table && Date.now() - o.at < 7 * 864e5) { table = o.table; tableAt = o.at; }
 } catch (e) { /* abaikan */ }
 
-async function getJson(url, ms, headers) {
+async function getJson(url, ms) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', headers });
-    return r.ok ? await r.json() : null; // 429 (kuota habis) dan error lain: pakai data terakhir
+    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+    return r.ok ? await r.json() : null; // 404 (tanpa proxy), 429 (kuota habis), dan error lain: lanjut ke sumber berikutnya
   } catch (e) { return null; } finally { clearTimeout(t); }
 }
 
 async function fetchCoinGecko(ms) {
-  const headers = CONFIG.coingeckoApiKey ? { 'x-cg-demo-api-key': CONFIG.coingeckoApiKey } : undefined;
-  const j = await getJson(`${CG}/simple/price?ids=${COINS.join(',')}&vs_currencies=usd&include_24hr_change=true`, ms, headers);
+  const q = `ids=${COINS.join(',')}`;
+  let j = await getJson(`/api/prices?${q}`, ms); // proxy server (API key tersimpan di Vercel)
+  if (!j) j = await getJson(`${CG}/simple/price?${q}&vs_currencies=usd&include_24hr_change=true`, ms); // langsung, kuota publik
   if (!j) return null;
   const out = {};
   for (const c of COINS) {
@@ -56,7 +58,7 @@ async function fetchCoinGecko(ms) {
 }
 
 // Perbarui tabel harga dari CoinGecko. Mengembalikan true bila berhasil; bila gagal tabel lama tetap dipakai.
-export async function refreshPrices(ms = 5000) {
+export async function refreshPrices(ms = 4000) {
   const t = await fetchCoinGecko(ms);
   if (!t) return false;
   table = { ...table, ...t }; tableAt = Date.now();
