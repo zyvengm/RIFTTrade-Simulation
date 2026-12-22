@@ -1,4 +1,4 @@
-// S11 Settings: menu utama + Notification Settings + Preferences + Wallet + Security.
+// S11 Settings: menu utama + Preferences + Wallet + Security.
 import { S, save, resetAccount, portfolio, SOL_USD } from '../engine.js';
 import * as cloud from '../cloud.js';
 import { I, LOGO, userAvatar, openSheet, closeSheet, showToast } from '../ui.js';
@@ -11,20 +11,15 @@ export function mount(root) {
   document.getElementById('view').classList.add('nonav');
   const hdr = (title, back) => `<div class="hd c"><button class="ib" ${back ? 'data-sub="main"' : 'data-back'}>${I.back}</button><div class="ttl">${title}</div><span style="width:34px"></span></div>`;
   const item = (ic, label, attr, v = '') => `<button class="mi" ${attr}>${ic}<span class="g">${label}</span>${v ? `<span class="v">${v}</span>` : ''}${ch}</button>`;
-  const tog = (key, label, desc, grp) => `<button class="mi" data-tg="${grp}:${key}" style="padding:16px 0"><span class="g"><b style="font-weight:600">${label}</b><div class="v" style="font-size:14px;margin-top:4px">${desc}</div></span><i class="sw ${(grp === 'notif' ? S.notif : S.settings)[key] ? 'on' : ''}"></i></button>`;
+  const tog = (key, label, desc, grp) => `<button class="mi" data-tg="${grp}:${key}" style="padding:16px 0"><span class="g"><b style="font-weight:600">${label}</b><div class="v" style="font-size:14px;margin-top:4px">${desc}</div></span><i class="sw ${S.settings[key] ? 'on' : ''}"></i></button>`;
   const draw = () => {
     if (page === 'main') {
       root.innerHTML = `${hdr('Settings')}
         <div style="display:flex;gap:14px;align-items:center;padding:8px 16px">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round')}<div><b style="font-size:20px">${esc(S.handle)}</b><div class="pill" style="margin-top:8px;height:32px;font-size:13px;color:var(--mut)">UID: ${String(hashStr(S.handle)).slice(0, 8)} ${I.copy.replace('<svg', '<svg width="14" height="14"')}</div></div></div>
         <div class="rew" data-go="#/rewards"><div><b>Rewards</b><span>Earn credits from <em>trading volume</em></span></div><img src="${LOGO}" alt=""></div>
         <div class="sg">
-          ${item(I.sliders, 'Trade Settings', 'data-ts')}${item(I.bell, 'Notification Settings', 'data-sub="notif"')}${item(I.wallet, 'Wallet Manager', 'data-wal')}${item(I.shield, 'Security', 'data-sub="sec"')}${item(I.sliders, 'Preferences', 'data-sub="pref"')}${item(I.ban, 'Blacklist', 'data-bl')}${item(I.gift, 'Rewards &amp; Tools', 'data-go="#/rewards"')}${item(I.help, 'Help &amp; Support', 'data-help')}${item(I.info, 'About Us', 'data-about', '1.0.0')}
+          ${item(I.sliders, 'Trade Settings', 'data-ts')}${item(I.bell, 'Notification Settings', 'data-go="#/notify"')}${item(I.wallet, 'Wallet Manager', 'data-wal')}${item(I.shield, 'Security', 'data-sub="sec"')}${item(I.sliders, 'Preferences', 'data-sub="pref"')}${item(I.ban, 'Blacklist', 'data-bl')}${item(I.gift, 'Rewards &amp; Tools', 'data-go="#/rewards"')}${item(I.help, 'Help &amp; Support', 'data-help')}${item(I.info, 'About Us', 'data-about', '1.0.0')}
         </div>`;
-    } else if (page === 'notif') {
-      root.innerHTML = `${hdr('Notification Settings', true)}<div class="tabs line" style="padding-top:6px"><button class="on" style="font-size:18px">General</button><button style="font-size:18px">Chain Alerts</button></div><div class="sg">
-        <div class="mut" style="padding:16px 0 4px;border-left:3px solid #444;padding-left:8px;margin-top:10px">Social Activity</div>${tog('friendsCallouts', "Friends' Callouts", 'Get notified when friends post callouts', 'notif')}${tog('friendsTrades', "Friends' Trades", 'Get notified when friends buy or sell', 'notif')}${tog('newFollowers', 'New Followers', 'Notifications when someone follows you', 'notif')}${tog('leaderboard', 'Leaderboard Alerts', 'Notify you when you reach the Top', 'notif')}
-        <div class="mut" style="padding:16px 0 4px;border-left:3px solid #444;padding-left:8px;margin-top:10px">Price Alerts</div>${tog('priceAlerts', 'Price Alerts', 'Price moves and market activity you care about', 'notif')}
-        <div class="mut" style="padding:16px 0 4px;border-left:3px solid #444;padding-left:8px;margin-top:10px">Account &amp; Platform</div>${tog('announce', 'Announcements', 'Activity, market news, etc.', 'notif')}</div>`;
     } else if (page === 'pref') {
       root.innerHTML = `${hdr('Preferences', true)}<div class="sg">${tog('quickButton', 'Quick buy button', 'Show the quick buy button on token cards', 'settings')}${tog('sound', 'Sound effects', 'Play a sound on fills and alerts', 'settings')}</div>`;
     } else if (page === 'sec') {
@@ -39,7 +34,7 @@ export function mount(root) {
   };
   root.addEventListener('click', (e) => {
     const s = e.target.closest('[data-sub]'); if (s) { page = s.dataset.sub; draw(); return; }
-    const tg = e.target.closest('[data-tg]'); if (tg) { const [g, k] = tg.dataset.tg.split(':'); const o = g === 'notif' ? S.notif : S.settings; o[k] = !o[k]; save(); draw(); return; }
+    const tg = e.target.closest('[data-tg]'); if (tg) { const [, k] = tg.dataset.tg.split(':'); const o = S.settings; o[k] = !o[k]; save(); draw(); return; }
     if (e.target.closest('[data-ts]')) return presetSheet();
     if (e.target.closest('[data-wal]')) {
       const p = portfolio();

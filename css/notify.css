@@ -1,0 +1,46 @@
+/* Notification Settings + kotak masuk */
+.nt { min-height: 100dvh; padding-bottom: 32px; background: #050505; }
+.nt-hd { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; padding: calc(10px + env(safe-area-inset-top)) 10px 10px; border-bottom: 1px solid #1c1c1c; }
+.nt-hd h1 { margin: 0; text-align: center; font-size: 19px; font-weight: 600; white-space: nowrap; }
+.nt-hr { display: flex; justify-content: flex-end; padding-right: 6px; }
+.nt-tabs { display: flex; gap: 28px; padding: 0 18px; border-bottom: 1px solid #1c1c1c; }
+.nt-tabs button { position: relative; padding: 17px 0 16px; font-size: 18px; font-weight: 700; color: #a5a5a5; }
+.nt-tabs button.on { color: #fff; }
+.nt-tabs button.on::after { content: ''; position: absolute; left: calc(50% - 9px); bottom: 0; width: 18px; height: 3px; border-radius: 2px; background: #fff; }
+.nt-sec { margin: 26px 18px 6px; padding-left: 9px; border-left: 3px solid #555; font-size: 15px; line-height: 17px; font-weight: 500; color: #818181; }
+.nt-row { display: flex; align-items: center; gap: 14px; width: calc(100% - 36px); margin: 0 18px; padding: 17px 0; border-bottom: 1px solid #141414; text-align: left; cursor: pointer; }
+.nt-row.one { border-bottom: 0; padding-top: 22px; cursor: default; }
+.nt-t { flex: 1; min-width: 0; display: block; }
+.nt-t b { display: block; font-size: 16.500px; font-weight: 600; overflow-wrap: anywhere; }
+.nt-t small { display: block; margin-top: 5px; font-size: 13.500px; line-height: 1.35; color: #818181; overflow-wrap: anywhere; }
+.nt-v { color: #aaa; font-size: 15px; }
+.nt-ch { width: 18px; height: 18px; flex: none; color: #8a8a8a; }
+.nt-sw { position: relative; flex: none; width: 46px; height: 28px; border-radius: 14px; background: #555; }
+.nt-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #050505; transition: transform .15s; }
+.nt-sw.on { background: #f2f2f2; }
+.nt-sw.on::after { transform: translateX(18px); }
+.nt-fr { cursor: default; }
+.nt-off { opacity: .4; }
+.nt-empty { text-align: center; padding: 70px 20px 0; color: #5f5f5f; }
+.nt-empty svg { display: inline-block; margin-bottom: 10px; }
+.nt-empty a { display: inline-block; margin-top: 12px; color: var(--pri2); font-size: 14px; }
+.nt-search { margin: 4px 18px 0; flex: none; }
+.nt-cols, .nt-x { display: grid; align-items: center; gap: 12px; padding: 0 18px; }
+.nt-cols { grid-template-columns: 1fr 44px 92px; padding-top: 22px; padding-bottom: 8px; color: #818181; font-size: 13.500px; }
+.nt-cols span:last-child { text-align: right; }
+.nt-x { grid-template-columns: 36px 1fr 44px 92px; padding-top: 12px; padding-bottom: 12px; }
+.nt-push { height: 34px; border-radius: 8px; background: #1b1b1b; display: grid; place-items: center; color: #818181; }
+.nt-push.on { color: #fff; background: #2a2a2a; }
+.nt-push svg { width: 18px; height: 18px; }
+.nt-snd { height: 34px; border-radius: 8px; background: #1b1b1b; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.nt-note { margin: 18px; font-size: 13px; line-height: 1.45; color: #5f5f5f; }
+.nt-bar { display: flex; justify-content: space-between; padding: 14px 18px 4px; color: #818181; font-size: 13.500px; }
+.nt-bar button { color: var(--pri2); font-weight: 600; }
+.nt-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px 18px; border-bottom: 1px solid #141414; text-align: left; }
+.nt-item.new { background: rgba(139,92,246,.09); }
+.nt-item .nt-t b { font-size: 15px; }
+.nt-item time { color: #6a6a6a; font-size: 12.500px; flex: none; }
+.nt-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--prib); color: var(--pri2); display: grid; place-items: center; }
+.nt-ic svg { width: 18px; height: 18px; }
+[data-bell] { position: relative; }
+body.has-unread [data-bell]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--dn); border: 2px solid #000; }

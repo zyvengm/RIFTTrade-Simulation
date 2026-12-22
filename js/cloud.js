@@ -82,6 +82,7 @@ export async function signOut() {
   S.trades.splice(0); S.positions = {}; S.orders = []; S.realized = 0; S.equity = [];
   S.balance = CONFIG.startBalance; S.startBalance = CONFIG.startBalance;
   E.resetWallets();
+  E.S.inbox = []; E.S.followers = []; // notifikasi milik akun yang keluar tidak ikut ke akun berikutnya
   E.save();
 }
 

@@ -59,7 +59,7 @@ export function mount(root) {
     <div class="pf-top"${S.banner ? ` style="background-image:url('${S.banner}')"` : ''}><button class="ib" data-go="#/settings">${I.hex}</button><span class="sp"></span><button class="ib" data-tab="trades">${I.clock}</button><button class="ib" data-shr>${I.share}</button><button class="ib" data-go="#/rewards">${I.gift}</button></div>
     <div class="pf-av" data-go="#/profile" role="button" aria-label="Edit profile">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}<span class="ed">${I.pen}</span></div>
     <div class="pf-n" data-go="#/profile" role="button"><h2>${esc(S.displayName || S.handle)}</h2><div class="hdl">@${esc(S.handle)}</div>${S.bio ? `<p class="pf-bio">${esc(S.bio)}</p>` : ''}</div>
-    <div class="pf-f"><span><b>${S.follow.length}</b> Following</span><span><b>0</b> Followers</span></div>
+    <div class="pf-f"><span><b>${S.follow.length}</b> Following</span><span><b>${(S.followers || []).length}</b> Followers</span></div>
     <div class="pf-m" id="meta"></div>
     <div class="pf-sel"><button data-assets id="chb" aria-label="View assets"></button><button data-wal aria-label="Wallets">${I.wallet}<span id="wc">1/${S.wallets.length}</span>${TRI}</button></div>
     <div class="big"><span id="tot" style="margin-right:auto"></span><div class="tp-rg" role="tablist" aria-label="Chart period">${Object.keys(RANGES).map((k) => `<button role="tab" data-r="${k}">${k}</button>`).join('')}</div><button class="cal" data-cal aria-label="PnL calendar">${I.cal}</button></div>

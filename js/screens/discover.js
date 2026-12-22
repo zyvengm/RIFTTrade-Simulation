@@ -103,7 +103,7 @@ export function mount(root) {
     const g = e.target.closest('[data-g]'); if (g) { grp = g.dataset.g; chrome(); draw(); return; }
     if (e.target.closest('[data-edit]')) { edit = !edit; chrome(); draw(); return; }
     if (e.target.closest('[data-px]')) { showPrice = !showPrice; chrome(); draw(); return; }
-    if (e.target.closest('[data-bell]')) { showToast('No new notifications'); return; }
+    if (e.target.closest('[data-bell]')) { location.hash = '#/inbox'; return; }
     if (e.target.closest('[data-chain]')) return chainSheet(chain, (v) => { chain = v; chrome(); draw(); });
     if (e.target.closest('[data-tf]')) return selectSheet('Age', TFS.map((x) => x[0]), TFS[tfI][0], (v) => { tfI = TFS.findIndex((x) => x[0] === v); saveTf(v); chrome(); draw(); });
     if (e.target.closest('[data-sort]')) {
