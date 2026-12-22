@@ -2,7 +2,7 @@
 import { S, tokens, portfolio, posValue, sell, cancelOrder, myStats, SOL_USD, walletCount } from '../engine.js';
 import { I, LOGO, DEFAULT_PFP, avatar, emptyState, emptyWalletIllo, areaChart, openSheet, closeSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { fmtUsd, fmtSol, fmtSolSub, fmtPct, fmtAge, cls, esc, fmtNum } from '../util.js';
-import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView } from '../chains.js';
+import { assetsSheet as viewAssetsSheet, assetViewChip, assetViewHasTokens, loadAssetView, saveAssetView, chainById, chainIcon } from '../chains.js';
 import { moveFundsSheet } from '../movefunds.js';
 import { walletsSheet } from '../walletsheet.js';
 
@@ -10,11 +10,31 @@ import { walletsSheet } from '../walletsheet.js';
 const MODE_KEY = 'rift.pnlMode';
 function loadMode() { try { return localStorage.getItem(MODE_KEY) === 'total' ? 'total' : 'unrealized'; } catch (e) { return 'unrealized'; } }
 function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* abaikan */ } }
+// Satuan Buying Power + Trades: 'usd' atau 'native' (koin asli chain yang dipilih). Disimpan.
+const UNIT_KEY = 'rift.unit';
+function loadUnit() { try { return localStorage.getItem(UNIT_KEY) === 'usd' ? 'usd' : 'native'; } catch (e) { return 'native'; } }
+function saveUnit(u) { try { localStorage.setItem(UNIT_KEY, u); } catch (e) { /* abaikan */ } }
+const NATIVE = { solana: 'SOL', bsc: 'BNB', robinhood: 'ETH', base: 'ETH', hyperevm: 'HYPE', ethereum: 'ETH', elysium: 'Elysium', xlayer: 'OKB', arbitrum: 'ETH', avalanche: 'AVAX', stable: 'USDT0', arc: 'USDC', megaeth: 'ETH', monad: 'MON' };
+const ARROWS = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 0114-4M18 2.500V6h-3.500M20 14a8 8 0 01-14 4M6 21.500V18h3.500"/></svg>';
+const CSS = `<style>
+.pf-unit{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;background:#1c1c1c;color:#fff;cursor:pointer}
+.pf-unit>span{position:absolute;display:flex;font-size:11px;font-weight:800}
+.tr-row{display:flex;gap:14px;padding-left:16px;cursor:pointer}
+.tr-row>.av{margin-top:14px}
+.tr-b{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 0;margin-right:16px;border-bottom:1px solid #1c1c1c}
+.tr-b small{color:var(--mut);font-size:13px}
+.tr-r{text-align:right;white-space:nowrap}
+.tr-r>b,.tr-r>span{display:block}
+.tr-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;margin-left:8px;background:rgba(127,127,127,.15)}
+</style>`;
 // view = pilihan di sheet View Assets: 'total' | 'public' | id chain. Aset hanya ada di Solana, chain lain kosong.
-let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false, view = loadAssetView();
+let tab = 'positions', ps = 'open', sortBy = 'Recent', pnlMode = loadMode(), hideSmall = false, view = loadAssetView(), unit = loadUnit(), side = 'All';
 const TRI = '<i class="tri"></i>';
 const RANGES = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, All: Infinity };
 let range = 'All';
+const viewChain = () => (view === 'total' || view === 'public' ? 'solana' : view);
+// Nilai (dalam SOL) menurut satuan terpilih.
+const amt = (sol) => (unit === 'usd' ? fmtUsd(sol * SOL_USD()) : `${fmtSolSub(sol)} ${NATIVE[viewChain()] || 'SOL'}`);
 
 // Titik grafik PnL (USD). 24h/7d/30d: PnL realized kumulatif dari penjualan dalam rentang itu.
 // All: realized sejak awal, ditutup dengan selisih akun saat ini (termasuk posisi terbuka) = angka di bawah total.
@@ -55,7 +75,7 @@ function calc(id, sm) {
 }
 
 export function mount(root) {
-  root.innerHTML = `
+  root.innerHTML = CSS + `
     <div class="pf-top"${S.banner ? ` style="background-image:url('${S.banner}')"` : ''}><button class="ib" data-go="#/settings">${I.hex}</button><span class="sp"></span><button class="ib" data-tab="trades">${I.clock}</button><button class="ib" data-shr>${I.share}</button><button class="ib" data-go="#/rewards">${I.gift}</button></div>
     <div class="pf-av" data-go="#/profile" role="button" aria-label="Edit profile">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}<span class="ed">${I.pen}</span></div>
     <div class="pf-n" data-go="#/profile" role="button"><h2>${esc(S.displayName || S.handle)}</h2><div class="hdl">@${esc(S.handle)}</div>${S.bio ? `<p class="pf-bio">${esc(S.bio)}</p>` : ''}</div>
@@ -90,14 +110,15 @@ export function mount(root) {
       const v = pts[pts.length - 1], neg = v <= -0.005;
       $('#dl').innerHTML = `<span style="color:${neg ? 'var(--dn)' : 'var(--up)'}">${neg ? '-' : '+'}${fmtUsd(Math.abs(v))}</span> <span class="mut" style="font-size:12px;margin-left:4px">realized ${range} · details ›</span>`;
     }
-    $('#bp').innerHTML = inScope ? fmtSolSub(S.balance) + ' SOL' : '0';
+    $('#bp').innerHTML = amt(inScope ? S.balance : 0);
   }
   function sub() {
     const el = $('#sub');
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     const swap = I.swap.replace('<svg', '<svg width="14" height="14"');
     const metric = ps !== 'open' ? `<span class="chip on">Realized</span>` : `<button class="chip on" data-sort aria-label="Switch PnL metric">${pnlMode === 'total' ? 'Total Return' : 'Unrealized'}${swap}</button>`;
-    el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on" data-sortr>${sortBy}${TRI}</button><button class="ib flt ${hideSmall ? 'act' : ''}" data-hide aria-label="Hide small positions">${I.listfilter}</button></div>` : '';
+    el.innerHTML = tab === 'positions' ? `<div class="chips"><button class="chip ${ps === 'open' ? 'on' : ''}" data-ps="open">Open</button><button class="chip ${ps === 'closed' ? 'on' : ''}" data-ps="closed">Closed</button>${metric}<button class="chip on" data-sortr>${sortBy}${TRI}</button><button class="ib flt ${hideSmall ? 'act' : ''}" data-hide aria-label="Hide small positions">${I.listfilter}</button></div>`
+      : tab === 'trades' ? `<div class="tb"><button class="pill" data-side>${side}${TRI}</button><span class="sp"></span><button class="pf-unit" data-unit aria-label="Switch between USD and ${NATIVE[viewChain()] || 'SOL'}">${ARROWS}<span>${unit === 'usd' ? '$' : chainIcon(chainById(viewChain()), 12)}</span></button></div>` : '';
   }
   // Ringkasan di atas daftar posisi: berubah mengikuti mode (Unrealized / Total Return) dan tab (Open / Closed).
   function summary(all, c) {
@@ -156,8 +177,9 @@ export function mount(root) {
           <div class="r"><b class="${cls(pnl)}">${sg(pnl)}</b>${pct != null ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span>` : ''}${ps === 'open' ? `<br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
       }).join('') : emptyState('No Holdings', emptyWalletIllo);
     } else if (tab === 'trades') {
-      list.innerHTML = S.trades.length ? S.trades.slice(0, 80).map((t) => `<div class="pos-row" ${t.tokenId && tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="m"><b>${esc(t.sym)} <span class="${t.side === 'buy' ? 'up' : 'dn'}" style="font-size:13px">${t.side.toUpperCase()}</span></b><div>${fmtAge(Date.now() - t.ts)} ago · MC ${fmtUsd(t.mc)}</div></div>
-        <div class="r"><b>${fmtUsd(t.sol * SOL_USD())}</b>${t.pnl != null ? `<span class="${cls(t.pnl)}" style="font-size:13px">${t.pnl >= 0 ? '+' : '-'}${fmtUsd(Math.abs(t.pnl) * SOL_USD())}</span>` : ''}</div></div>`).join('') : emptyState();
+      const rows = S.trades.filter((t) => side === 'All' || t.side === side.toLowerCase()).slice(0, 80);
+      list.innerHTML = rows.length ? rows.map((t) => `<div class="tr-row" ${t.tokenId && tokens.get(t.tokenId) ? `data-open="${t.tokenId}"` : ''}>${avatar({ ...t, seed: hashStr(t.sym) }, 's')}<div class="tr-b"><div><b>${esc(t.sym)}</b><span class="tr-tag ${t.side === 'buy' ? 'up' : 'dn'}">${t.side === 'buy' ? 'Buy' : 'Sell'}</span><br><small>${fmtAge(Date.now() - t.ts)} ago${t.qty != null ? ' · ' + fmtNum(t.qty) : ''} &nbsp;MC ${fmtUsd(t.mc)}</small></div>
+        <div class="tr-r"><b>${amt(t.sol)}</b>${t.pnl != null ? `<span class="${cls(t.pnl)}" style="font-size:13px">${t.pnl >= 0 ? '+' : '-'}${amt(Math.abs(t.pnl))}</span>` : ''}</div></div></div>`).join('') : emptyState();
     } else if (tab === 'order') {
       const os = S.orders.filter((o) => o.status === 'open');
       list.innerHTML = (os.length ? os.map((o) => `<div class="pos-row"><div class="m"><b>${esc(o.sym)} <span class="tag">${o.type === 'buy' ? 'Buy dip' : o.type === 'tp' ? 'Take profit' : 'Stop loss'}</span></b><div>Trigger MC ${fmtUsd(o.trigMc)} · ${o.type === 'buy' ? o.sol + ' SOL' : o.pct + '%'}</div></div><button class="btn sm" data-cancel="${o.id}">Cancel</button></div>`).join('') : '') +
@@ -198,6 +220,8 @@ export function mount(root) {
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; sub(); body(); return; }
     const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; sub(); body(); return; }
     const p = e.target.closest('[data-ps]'); if (p) { ps = p.dataset.ps; sub(); body(); return; }
+    if (e.target.closest('[data-unit]')) { unit = unit === 'usd' ? 'native' : 'usd'; saveUnit(unit); head(); sub(); body(); return; }
+    if (e.target.closest('[data-side]')) return selectSheet('Trades', ['All', 'Buy', 'Sell'], side, (v) => { side = v; sub(); body(); });
     const s = e.target.closest('[data-sell]'); if (s) { e.stopPropagation(); const rr = sell(s.dataset.sell, 100); if (!rr.ok) showToast(rr.err, 'err'); head(); body(); return; }
     const c = e.target.closest('[data-cancel]'); if (c) { cancelOrder(c.dataset.cancel); return; }
     if (e.target.closest('[data-shr]')) return shareCard();
