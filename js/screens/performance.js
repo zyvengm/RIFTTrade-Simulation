@@ -1,5 +1,6 @@
 // Performance: ringkasan hasil trading (24h/7d/30d/All) + kalender PnL harian. Ketuk hari untuk melihat trade-nya.
 import { S, tokens, portfolio, SOL_USD } from '../engine.js';
+import { walletsSheet } from '../walletsheet.js';
 import { I, DEFAULT_PFP, avatar, openSheet, selectSheet, hashStr, showToast } from '../ui.js';
 import { esc } from '../util.js';
 import { assetsSheet, chainBadge } from '../sheets.js';
@@ -55,7 +56,7 @@ export function mount(root) {
     const atEnd = m.getFullYear() === now.getFullYear() && m.getMonth() === now.getMonth();
     const atStart = m <= first();
     root.innerHTML = `<div class="hd c"><button class="ib" data-back aria-label="Back">${I.back}</button><div class="ttl">Performance</div><button class="ib" data-shr aria-label="Share">${I.share}</button></div>
-      <div class="pm-top"><div class="pm-sel"><button data-net aria-haspopup="dialog">${LABEL[net] ? I.wallet : chainBadge(net, 22)}${LABEL[net] || net}${TRI}</button><button data-wal>${I.wallet}<span>${net === 'Solana' || LABEL[net] ? '1/1' : '1'}</span>${TRI}</button></div>
+      <div class="pm-top"><div class="pm-sel"><button data-net aria-haspopup="dialog">${LABEL[net] ? I.wallet : chainBadge(net, 22)}${LABEL[net] || net}${TRI}</button><button data-wal>${I.wallet}<span>${net === 'Solana' || LABEL[net] ? '1/' + S.wallets.length : '1'}</span>${TRI}</button></div>
         <div class="rng pm-rng" role="tablist">${RANGES.map(([k]) => `<button role="tab" aria-selected="${k === range}" data-r="${k}" class="${k === range ? 'on' : ''}">${k}</button>`).join('')}</div></div>
       <div class="pm-card"><div class="pm-who"><span class="pm-av">${S.avatar ? `<img src="${S.avatar}" alt="">` : DEFAULT_PFP}</span><b>${esc(S.displayName || S.handle)}</b></div>
         <div class="pm-l">Total Return</div><div class="pm-big ${sgn(st.total)}">${money(st.total)}</div>
@@ -86,7 +87,7 @@ export function mount(root) {
     const mm = e.target.closest('[data-m]'); if (mm && !mm.disabled) { m.setMonth(m.getMonth() + Number(mm.dataset.m)); return draw(); }
     const dd = e.target.closest('[data-day]'); if (dd) return daySheet(+dd.dataset.day);
     if (e.target.closest('[data-net]')) return assetsSheet({ current: net, usd: portfolio().total * SOL_USD(), onPick: (v) => { net = v; draw(); } });
-    if (e.target.closest('[data-wal]')) return selectSheet('Wallet', ['Wallet 1/1'], 'Wallet 1/1', () => {});
+    if (e.target.closest('[data-wal]')) return walletsSheet({ chainId: net === 'Solana' || LABEL[net] ? 'solana' : net.toLowerCase().replace(/\s+/g, ''), onChange: draw });
     if (e.target.closest('[data-shr]')) {
       const st = stats(), txt = `RIFT Trade Simulation - ${S.handle} (${range}): total return ${money(st.total, true)}, realized ${money(st.realized, true)}, win rate ${st.win == null ? '--' : st.win.toFixed(1) + '%'}, volume ${money(st.vol)}`;
       if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { try { navigator.clipboard.writeText(txt); } catch (err) { /* abaikan */ } showToast('Summary copied'); }

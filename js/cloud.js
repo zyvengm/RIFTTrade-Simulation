@@ -81,6 +81,7 @@ export async function signOut() {
   const S = E.S; // bersihkan data per-akun supaya tidak bocor ke akun berikutnya di browser ini
   S.trades.splice(0); S.positions = {}; S.orders = []; S.realized = 0; S.equity = [];
   S.balance = CONFIG.startBalance; S.startBalance = CONFIG.startBalance;
+  E.resetWallets();
   E.save();
 }
 
@@ -107,6 +108,7 @@ export async function init() {
 // Tarik saldo & posisi (dan riwayat trade bila full) dari server ke state lokal.
 export async function pull(full = false) {
   if (!user) return false;
+  E.useMainWallet();
   const c = await client();
   const q = [
     c.from('rift_balances').select('sol').maybeSingle(),
