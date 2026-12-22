@@ -24,12 +24,14 @@ export function mount(root) {
       <div class="co-card">${t ? avatar(t) : ''}<div class="co-name"><div><b>${esc(c.sym)}</b><span>${t ? fmtAge(Date.now() - t.born) : ''}</span></div><div class="co-mc">MC <b>${fmtUsd(mc)}</b></div></div><div class="co-col">Position<b>${fmtUsd(pos)}</b></div><div class="co-col">PnL<b class="${cls(g)}">${g >= 0 ? '+' : '-'}${fmtUsd(Math.abs(pos * g))}</b></div></div>
       <div class="co-acts"><button type="button" class="co-like ${on ? 'on' : ''}" data-like="${c.id}" aria-label="Like" aria-pressed="${on}">${likeInner(on)}</button><span class="co-back">${CALLBACK}Callback</span></div></div></div>`;
   };
+  // Hot = callout yang token-nya paling naik sejak di-call. Latest = urutan masuk (terbaru di atas).
+  const gainOf = (c) => { const t = tokens.get(c.tokenId); return (t ? t.mc : c.mc0) / c.mc0 - 1; };
   function draw() {
     root.querySelectorAll('#tt button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     if (tab === 'callouts' || tab === 'friends') {
       let rows = tab === 'friends' ? callouts.filter((c) => S.follow.includes(c.bot) || S.copy[c.bot]) : callouts.slice();
       if (!chains.includes('solana')) rows = []; // semua token simulasi ada di Solana
-      if (order === 'Oldest') rows.reverse();
+      if (order === 'Hot') rows.sort((a, b) => gainOf(b) - gainOf(a));
       body.innerHTML = `<div class="tb"><button class="pill" data-chains>${I.globe.replace('<svg', '<svg width="18" height="18"')}${chainFilterLabel(chains)} ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><button class="pill" data-ord>${order} ${I.chevD.replace('<svg', '<svg width="12" height="12"')}</button><span class="sp"></span><button class="pill sq">${I.scan}</button><button class="pill sq">${I.filter}</button></div>` +
         (rows.length ? rows.slice(0, 25).map(post).join('') : emptyState(tab === 'friends' && chains.includes('solana') ? 'Follow traders on the Traders tab to fill your feed' : 'No Data'));
     } else {
@@ -54,7 +56,7 @@ export function mount(root) {
     const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; draw(); return; }
     const s = e.target.closest('[data-sub]'); if (s) { sub = s.dataset.sub; draw(); return; }
     if (e.target.closest('[data-chains]')) return selectChainsSheet(chains, (v) => { chains = v; draw(); });
-    if (e.target.closest('[data-ord]')) return selectSheet('Order', ['Latest', 'Oldest'], order, (v) => { order = v; draw(); });
+    if (e.target.closest('[data-ord]')) return selectSheet('Sort by', ['Hot', 'Latest'], order, (v) => { order = v; draw(); });
     if (e.target.closest('[data-q]')) return quickSheet(draw);
     if (e.target.closest('[data-pp]')) { S.preset = (S.preset + 1) % 3; draw(); return; }
     if (e.target.closest('[data-pg]')) presetSheet(draw);
