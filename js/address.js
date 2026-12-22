@@ -1,7 +1,8 @@
 // Contract address (CA) simulasi, formatnya mengikuti chain token. Acak 256/160 bit, bukan kontrak sungguhan.
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 // Akhiran khas launchpad Solana (hanya memakai karakter base58).
-const SUFFIX = { Pump: 'pump', Bonk: 'bonk', Moonshot: 'moon', Bags: 'BAGS' };
+// Mayhem dan HR adalah mode Pump; Bonkers mengikuti Bonk.
+const SUFFIX = { Pump: 'pump', Mayhem: 'pump', HR: 'pump', Bonk: 'bonk', Bonkers: 'bonk', Moonshot: 'moon', Bags: 'BAGS' };
 const used = new Set();
 
 const bytes = (n) => crypto.getRandomValues(new Uint8Array(n));

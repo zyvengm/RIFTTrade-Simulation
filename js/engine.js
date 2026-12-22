@@ -1,6 +1,7 @@
 // Engine simulasi pasar RIFT + state pemain. Semua uang virtual.
 import { CONFIG } from './config.js';
 import { makeCA, reserveCA } from './address.js';
+import { LAUNCHPADS } from './platforms.js';
 import { rnd, rint, pick, clamp, gauss, mulberry32, shortAddr } from './util.js';
 
 const KEY = 'rift.save.v' + CONFIG.version;
@@ -17,7 +18,6 @@ const lockedErr = () => ({ ok: false, err: 'Not available on cloud accounts yet'
 // ---------- Nama token ----------
 const A = ['Pepe', 'Doge', 'Moon', 'Rift', 'Void', 'Neon', 'Ghost', 'Pixel', 'Turbo', 'Chad', 'Wojak', 'Shiba', 'Nova', 'Cyber', 'Bonk', 'Frog', 'Cat', 'Gigachad', 'Sigma', 'Rekt', 'Based', 'Degen', 'Lunar', 'Purple', 'Shadow', 'Crown', 'King', 'Quantum', 'Zen', 'Blaze', 'Mega', 'Tiny', 'Wizard', 'Alpha', 'Meme', 'Hyper', 'Cosmic', 'Retro', 'Lord', 'Baby'];
 const B = ['Coin', 'Inu', 'AI', 'Cat', 'Dog', 'Frog', 'Wif', 'Hat', 'Pump', 'Gem', 'Bot', 'Fi', 'Swap', 'Man', 'Bull', 'Bear', 'Rocket', 'Mind', 'Soul', 'Rat', 'Duck', 'Punk', 'Ape', 'Bird', 'Cult', 'Dao', 'Core', 'Sage', 'Mage', 'Knight'];
-const PADS = ['Pump', 'Moonshot', 'Bonk', 'Boop', 'Believe', 'Mayhem', 'Bags', 'Studio'];
 
 function genName() {
   const a = pick(A), b = pick(B);
@@ -110,7 +110,7 @@ export const tokens = new Map();
 export const callouts = [];
 function makeToken(opts = {}) {
   const { name, sym } = opts.name ? opts : genName();
-  const launchpad = opts.launchpad || pick(PADS), chain = 'solana'; // seluruh pasar simulasi ada di Solana
+  const launchpad = opts.launchpad || pick(LAUNCHPADS), chain = 'solana'; // seluruh pasar simulasi ada di Solana
   const ca = makeCA(chain, launchpad);
   const risk = opts.risk ?? Math.pow(Math.random(), 1.4);
   const t = {

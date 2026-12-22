@@ -2,7 +2,7 @@
 import { S, launchToken } from '../engine.js';
 import { I } from '../ui.js';
 import { fmtSol } from '../util.js';
-import { LAUNCHPADS } from '../sheets.js';
+import { LAUNCHPADS, platformIcon } from '../platforms.js';
 
 export function mount(root) {
   document.getElementById('view').classList.add('nonav');
@@ -16,7 +16,7 @@ export function mount(root) {
     <div class="mut" style="font-size:13px">Balance: ${fmtSol(S.balance, 3)} SOL</div>
     <div class="row2"><button class="btn w" id="go">Start cooking</button></div><div id="err" class="dn" style="margin-top:10px"></div></div>`;
   const draw = () => {
-    root.querySelector('#pl').innerHTML = LAUNCHPADS.map((p) => `<button class="chip acc ${p === plat ? 'on' : ''}" data-pl="${p}" style="height:38px">${p}</button>`).join('');
+    root.querySelector('#pl').innerHTML = LAUNCHPADS.map((p) => `<button class="chip acc ${p === plat ? 'on' : ''}" data-pl="${p}" style="height:38px">${platformIcon(p)}${p}</button>`).join('');
     root.querySelectorAll('#dv button').forEach((b) => b.classList.toggle('on', +b.dataset.v === dev));
   };
   root.addEventListener('click', (e) => {

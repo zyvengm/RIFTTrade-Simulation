@@ -4,6 +4,7 @@ import { I, pixelSrc, avatar, areaChart, openSheet, closeSheet, selectSheet, sho
 import { CLANS, RANGES, board } from '../leaders.js';
 import { profileData, series } from '../traderdata.js';
 import { esc, hashStr, fmtNum, fmtUsd, fmtAge, fmtTime } from '../util.js';
+import { platformLogo } from '../platforms.js';
 
 let lastId = '';
 let tab = 'positions', side = 'open', metric = 'unrealized', range = '24h';
@@ -24,11 +25,13 @@ const PAD = {
   Believe: ['#5ee6c4', '<path d="M12 3l9 9-9 9-9-9z" fill="#5ee6c4"/>'],
   Mayhem: ['#ff5d5d', '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="#ff5d5d"/>'],
   Bags: ['#8ee04a', '<path d="M6 9h12l1.500 11h-15zM9 9V7a3 3 0 016 0v2" fill="#8ee04a"/>'],
+  HR: ['#2ee59d', ''],
+  Bonkers: ['#ff5a1f', ''],
   Studio: ['#4d8dff', '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z" fill="none" stroke="#4d8dff" stroke-width="2.400"/>'],
 };
 function tokIcon(t) {
   const [c, g] = PAD[t.pad] || PAD.Studio;
-  return `<span class="tp-ti"><img class="tp-px" src="${pixelSrc(t.seed, t.hue)}" alt=""><span class="tp-bd" style="--c:${c}" title="Solana · ${esc(t.pad || '')}"><img src="assets/chains/solana.png" alt=""><svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg></span></span>`;
+  return `<span class="tp-ti"><img class="tp-px" src="${pixelSrc(t.seed, t.hue)}" alt=""><span class="tp-bd" style="--c:${c}" title="Solana · ${esc(t.pad || '')}"><img src="assets/chains/solana.png" alt="">${platformLogo(t.pad) ? `<img src="${platformLogo(t.pad)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>`}</span></span>`;
 }
 
 const DECO = '<svg class="tp-deco" viewBox="0 0 200 90" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-dasharray="0 8" aria-hidden="true"><path d="M2 88V66H18V52H46V66H62V8H90V2H118V20H134V30H150V2H180V14H196V70"/></svg>';

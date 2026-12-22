@@ -6,7 +6,7 @@ import { person, RANGES } from './leaders.js';
 import { mulberry32, hashStr } from './util.js';
 
 const DAY = 864e5;
-const PADS = ['Pump', 'Moonshot', 'Bonk', 'Boop', 'Believe', 'Mayhem', 'Bags', 'Studio'];
+import { LAUNCHPADS as PADS } from './platforms.js';
 const A = ['Sol', 'In', 'Banth', 'Do', 'Ink', 'Stonk', 'Rat', 'Goon', 'Hack', 'Wor', 'Mast', 'Pay', 'Frog', 'Moon', 'Rift', 'Pixel', 'Ghost', 'Turbo', 'Chad', 'Nova'];
 const B = ['ly', 'star', 'ropic', 'nut', 'launch', 'uals', 'tle', 'man', 'ed', 'gl', 'er', 'ai', 'inu', 'cat', 'wif', 'pepe', 'bot', 'dao', 'x', 'coin'];
 

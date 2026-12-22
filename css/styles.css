@@ -612,3 +612,7 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .tr-er { min-height: 18px; margin: -6px 0 8px; font-size: 13px; color: var(--dn); }
 /* #app memakai overflow-x:hidden (jadi scroll container, sticky tidak menempel). Di layar Traders diganti clip. */
 #app.x-clip { overflow-x: clip; }
+/* Lencana logo launchpad di pojok avatar token */
+.av .cb.pf { width: 24px; height: 24px; right: -8px; bottom: -8px; }
+.av .cb.pf img { width: 19px; height: 19px; border-radius: 0; image-rendering: auto; object-fit: contain; }
+.nw .av .cb.pf { width: 26px; height: 26px; }

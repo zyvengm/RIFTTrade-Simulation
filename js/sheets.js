@@ -1,5 +1,6 @@
 // Sheet bersama: preset trade, filter launchpad, kuantitas cepat.
 import { S, save } from './engine.js';
+import { LAUNCHPADS, platformIcon } from './platforms.js';
 import { I, openSheet, closeSheet, selectSheet } from './ui.js';
 
 export function presetSheet(onDone, idx = S.preset, draft = JSON.parse(JSON.stringify(S.presets)), side = 'buy') {
@@ -38,14 +39,13 @@ export function presetSheet(onDone, idx = S.preset, draft = JSON.parse(JSON.stri
   render();
 }
 
-export const LAUNCHPADS = ['Pump', 'Moonshot', 'Bonk', 'Boop', 'Believe', 'Mayhem', 'Bags', 'Studio'];
 export function filterSheet(state, onApply) {
   const sel = new Set(state.launchpads);
   const sh = openSheet('');
   function render() {
     sh.innerHTML = `<div class="grab"></div><div style="display:flex;align-items:center;gap:22px;margin-bottom:14px"><b style="font-size:20px">Select</b><span class="mut" style="font-size:20px;font-weight:600">Filter</span><span class="sp"></span><button class="chip" data-reset>Reset</button></div>
       <div class="chips" style="padding:0 0 12px"><span class="chip on">Launchpads</span><span class="chip">Basics</span><span class="chip">Trading Indicators</span><span class="chip">Social Media</span></div>
-      <div class="cgrid">${LAUNCHPADS.map((l) => `<button class="chip acc ${sel.has(l) ? 'on' : ''}" data-l="${l}" style="height:38px">${l}</button>`).join('')}</div>
+      <div class="cgrid">${LAUNCHPADS.map((l) => `<button class="chip acc ${sel.has(l) ? 'on' : ''}" data-l="${l}" style="height:38px">${platformIcon(l)}${l}</button>`).join('')}</div>
       <div style="display:flex;justify-content:space-between;margin:6px 0 10px"><b style="font-size:17px">Quote Tokens</b><span class="mut">${sel.size ? sel.size + ' selected' : 'All'}</span></div>
       <div class="cgrid"><span class="chip acc on" style="height:38px">SOL</span></div>
       <div class="row2"><button class="btn" data-close>Cancel</button><button class="btn w" id="ok">Confirm</button></div>`;

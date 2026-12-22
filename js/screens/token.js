@@ -4,6 +4,7 @@ import { I, avatar, userAvatar, openSheet, closeSheet, selectSheet, emptyState, 
 import { drawChart } from '../chart.js';
 import { fmtUsd, fmtPrice, fmtPct, fmtSol, fmtNum, fmtAge, cls, esc, shortAddr, mulberry32, fmtTime } from '../util.js';
 import { shortCA } from '../address.js';
+import { platformIcon } from '../platforms.js';
 
 const TFS = [[1, '1s'], [5, '5s'], [30, '30s'], [60, '1m']];
 const MORE = [[15, '15s'], [300, '5m']];
@@ -156,7 +157,7 @@ export function mount(root, { arg }) {
           <div class="grid4"><div><small>NoMint</small><b class="${t.noMint ? 'up' : 'dn'}">${t.noMint ? '✓ Yes' : '✕ No'}</b></div><div><small>Blacklist</small><b class="${t.blacklist ? 'dn' : 'up'}">${t.blacklist ? '✕ Yes' : '✓ No'}</b></div><div><small>Burnt</small><b class="${t.burnt ? 'up' : 'dn'}">${t.burnt ? '✓ Yes' : '✕ No'}</b></div><div><small>Top 10</small><b class="${t.top10 > 35 ? 'dn' : 'up'}">${t.top10 > 35 ? '✕' : '✓'} ${t.top10}%</b></div></div>`;
       } else if (tb === 'token') {
         const same = listTokens((x) => x.sym === t.sym || x.name.split(' ')[0] === t.name.split(' ')[0]).slice(0, 4);
-        body = `<div class="sec-t">Creator rewards</div><div class="card" style="margin:0"><div class="kvr"><span>Creator fee on every trade</span><b>1%</b></div><div class="kvr"><span>Dev holding</span><b class="${t.devPct > 10 ? 'dn' : ''}">${t.devPct}%</b></div><div class="kvr"><span>Launchpad</span><b>${esc(t.launchpad)}</b></div><div class="kvr"><span>Created</span><b>${fmtTime(t.born)}</b></div></div>
+        body = `<div class="sec-t">Creator rewards</div><div class="card" style="margin:0"><div class="kvr"><span>Creator fee on every trade</span><b>1%</b></div><div class="kvr"><span>Dev holding</span><b class="${t.devPct > 10 ? 'dn' : ''}">${t.devPct}%</b></div><div class="kvr"><span>Launchpad</span><b>${platformIcon(t.launchpad)} ${esc(t.launchpad)}</b></div><div class="kvr"><span>Created</span><b>${fmtTime(t.born)}</b></div></div>
           <div class="sec-t">Same Name Tokens</div><div class="card" style="margin:0">${same.map((x) => `<div class="pc" style="background:none;padding:8px 0" data-open="${x.id}">${avatar(x, 'xs')}<div class="a"><b>${esc(x.sym)}</b><span>${esc(x.name)}</span><div>Last TX <b class="up">${fmtTime(Date.now())}</b></div></div><div class="p" style="text-align:right">MC<b style="color:var(--blue)">${fmtUsd(x.mc)}</b></div></div>`).join('')}</div>`;
       } else {
         const r = mulberry32(t.seed + 8);
