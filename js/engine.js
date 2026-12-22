@@ -227,7 +227,7 @@ function restoreHeld() {
   }
   for (const [id, pos] of Object.entries(S.positions)) {
     if (tokens.has(id) || !(pos.qty > 0)) continue;
-    const t = makeToken({ name: pos.name || pos.sym, sym: pos.sym, mc: Math.max(600, ((pos.costSol * SOL()) / pos.qty) * 1e9) });
+    const t = makeToken({ name: pos.name || pos.sym, sym: pos.sym, launchpad: pos.launchpad, mc: Math.max(600, ((pos.costSol * SOL()) / pos.qty) * 1e9) });
     // id lama dipertahankan (server cloud memakainya sebagai token_key); CA tetap unik.
     if (id.length >= 32) { t.ca = id; reserveCA(id); }
     t.id = id;
@@ -322,10 +322,10 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
   const fee = sol * 0.01 + p.fee + p.tip;
   const qty = ((sol - sol * 0.01) * SOL()) / fill;
   S.balance -= sol + p.fee + p.tip;
-  const pos = S.positions[t.id] || (S.positions[t.id] = { qty: 0, costSol: 0, realized: 0, sym: t.sym, name: t.name, hue: t.hue, firstBuy: Date.now() });
+  const pos = S.positions[t.id] || (S.positions[t.id] = { qty: 0, costSol: 0, realized: 0, sym: t.sym, name: t.name, hue: t.hue, launchpad: t.launchpad, firstBuy: Date.now() });
   pos.qty += qty; pos.costSol += sol;
   t.mc *= 1 + impact * 0.7;
-  const tr = { id: 'x' + Date.now() + Math.random(), tokenId: t.id, sym: t.sym, hue: t.hue, side: 'buy', sol, qty, price: fill, mc: t.mc, fee, pnl: null, ts: Date.now() };
+  const tr = { id: 'x' + Date.now() + Math.random(), tokenId: t.id, sym: t.sym, hue: t.hue, launchpad: t.launchpad, side: 'buy', sol, qty, price: fill, mc: t.mc, fee, pnl: null, ts: Date.now() };
   S.trades.unshift(tr); if (S.trades.length > 300) S.trades.pop();
   awardVolume(sol * SOL());
   save(); emit('trade', tr);
@@ -355,7 +355,7 @@ export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
   S.balance = Math.max(0, S.balance + net);
   pos.qty -= qty; pos.costSol -= cost; pos.realized += pnl; S.realized += pnl;
   if (t) t.mc *= 1 - impact * 0.7;
-  const tr = { held: Date.now() - (pos.firstBuy || Date.now()), id: 'x' + Date.now() + Math.random(), tokenId, sym: pos.sym, hue: pos.hue, side: 'sell', sol: proceeds, qty, price: fill, mc: t ? t.mc : 0, fee, pnl, cost, ts: Date.now() };
+  const tr = { held: Date.now() - (pos.firstBuy || Date.now()), id: 'x' + Date.now() + Math.random(), tokenId, sym: pos.sym, hue: pos.hue, launchpad: t ? t.launchpad : pos.launchpad, side: 'sell', sol: proceeds, qty, price: fill, mc: t ? t.mc : 0, fee, pnl, cost, ts: Date.now() };
   S.trades.unshift(tr); if (S.trades.length > 300) S.trades.pop();
   if (pos.qty < 1e-6) { pos.closed = true; pos.qty = 0; }
   awardVolume(proceeds * SOL());

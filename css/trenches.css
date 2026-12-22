@@ -4,7 +4,6 @@
 .nw .av { width: 66px; height: 66px; border: 3px solid #000; border-radius: 13px; box-shadow: none; }
 .nw .av img { border-radius: 10px; }
 .nw .av .cb { border: 2px solid var(--up); width: 22px; height: 22px; }
-.nw .av .cb i { width: 12px; height: 12px; }
 .nw .ics { background: var(--s2); border-radius: 14px; padding: 4px 10px; gap: 11px; }
 .nw .age { color: var(--up); }
 .nw .crown, .nw .crown svg { color: var(--warn); }
@@ -15,4 +14,3 @@
 @media (max-width: 370px) { .tk.nw { padding: 12px 10px; column-gap: 10px; } .nw .av { width: 54px; height: 54px; } .nw .sts { font-size: 12px; gap: 6px; } .nw .qb { min-width: 62px; } }
 /* logo Solana dari assets/chains */
 .hd button.chain { border: 0; font: inherit; color: inherit; cursor: pointer; }
-.tk .av .cb i { background: url(../assets/chains/solana.png) center / cover; }

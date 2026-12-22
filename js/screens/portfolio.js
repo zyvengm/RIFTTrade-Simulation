@@ -152,7 +152,7 @@ export function mount(root) {
       list.innerHTML = ids.length ? ids.map((id) => {
         const p = S.positions[id], t = tokens.get(id), x = c[id], { pnl, pct } = m[id];
         const real = ps === 'open' && pnlMode === 'total' && x.realized ? `<div class="${cls(x.realized)}" style="font-size:12px">Realized ${sg(x.realized)}</div>` : '';
-        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${fmtUsd(x.open * SOL_USD())} · ${fmtUsd(x.value * SOL_USD())}` : `Closed · Invested ${fmtUsd(x.invested * SOL_USD())}`}</div>${real}</div>
+        return `<div class="pos-row" ${t ? `data-open="${id}"` : ''}>${avatar({ ...p, launchpad: t ? t.launchpad : p.launchpad, seed: t ? t.seed : hashStr(p.sym) }, 's')}<div class="m"><b>${esc(p.sym)} ${t && t.rugged ? '<span class="tag rug">RUG</span>' : ''}</b><div>${ps === 'open' ? `Cost ${fmtUsd(x.open * SOL_USD())} · ${fmtUsd(x.value * SOL_USD())}` : `Closed · Invested ${fmtUsd(x.invested * SOL_USD())}`}</div>${real}</div>
           <div class="r"><b class="${cls(pnl)}">${sg(pnl)}</b>${pct != null ? `<span class="${cls(pnl)}" style="font-size:13px">${fmtPct(pct)}</span>` : ''}${ps === 'open' ? `<br><button class="btn sm sell" data-sell="${id}" style="margin-top:6px;height:30px">Sell all</button>` : ''}</div></div>`;
       }).join('') : emptyState('No Holdings', emptyWalletIllo);
     } else if (tab === 'trades') {

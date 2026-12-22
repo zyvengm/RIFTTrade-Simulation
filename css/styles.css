@@ -56,7 +56,6 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .av.rug { border-color: var(--dn); box-shadow: 0 0 12px rgba(255,107,138,.3); }
 .av.mig { border-color: #3a3a3a; box-shadow: none; }
 .av .cb { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; background: #000; display: grid; place-items: center; }
-.av .cb i { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, #9945ff, #14f195); display: block; }
 .av.s { width: 44px; height: 44px; border-radius: 8px; }
 .av.xs { width: 36px; height: 36px; border-radius: 8px; border-width: 1px; box-shadow: none; }
 .av.round { border-radius: 50%; } .av.round img { border-radius: 50%; }
@@ -614,5 +613,5 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 #app.x-clip { overflow-x: clip; }
 /* Lencana logo launchpad di pojok avatar token */
 .av .cb.pf { width: 24px; height: 24px; right: -8px; bottom: -8px; }
-.av .cb.pf img { width: 19px; height: 19px; border-radius: 0; image-rendering: auto; object-fit: contain; }
+.av .cb.pf img, .av .cb.pf svg { width: 19px; height: 19px; border-radius: 0; image-rendering: auto; object-fit: contain; }
 .nw .av .cb.pf { width: 26px; height: 26px; }

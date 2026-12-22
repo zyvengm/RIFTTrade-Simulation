@@ -4,7 +4,7 @@ import { I, pixelSrc, avatar, areaChart, openSheet, closeSheet, selectSheet, sho
 import { CLANS, RANGES, board } from '../leaders.js';
 import { profileData, series } from '../traderdata.js';
 import { esc, hashStr, fmtNum, fmtUsd, fmtAge, fmtTime } from '../util.js';
-import { platformLogo } from '../platforms.js';
+import { platformColor, platformMark } from '../platforms.js';
 
 let lastId = '';
 let tab = 'positions', side = 'open', metric = 'unrealized', range = '24h';
@@ -16,22 +16,8 @@ const sgn = (v) => (v >= 0.005 ? 'up' : v <= -0.005 ? 'dn' : 'mut');
 const hold = (ms) => { const m = Math.round(ms / 60e3); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 const icon = (svg, s) => svg.replace('<svg', `<svg width="${s}" height="${s}"`);
 
-// Warna lencana launchpad (simbol buatan sendiri).
-const PAD = {
-  Pump: ['#7ef0a8', '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)" fill="#7ef0a8"/><path d="M14.800 3.600a4 4 0 015.600 5.600L16 13.700 10.300 8z" fill="#e8e8e8"/>'],
-  Moonshot: ['#e4ff3b', '<path d="M21 3L3 11l8 2 2 8z" fill="#e4ff3b"/>'],
-  Bonk: ['#ff8a3d', '<path d="M5 19L17 5M10 21L21 9M3 13l8-9" stroke="#ff8a3d" stroke-width="2.600" stroke-linecap="round"/>'],
-  Boop: ['#ff7ac8', '<circle cx="12" cy="12" r="6" fill="#ff7ac8"/>'],
-  Believe: ['#5ee6c4', '<path d="M12 3l9 9-9 9-9-9z" fill="#5ee6c4"/>'],
-  Mayhem: ['#ff5d5d', '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="#ff5d5d"/>'],
-  Bags: ['#8ee04a', '<path d="M6 9h12l1.500 11h-15zM9 9V7a3 3 0 016 0v2" fill="#8ee04a"/>'],
-  HR: ['#2ee59d', ''],
-  Bonkers: ['#ff5a1f', ''],
-  Studio: ['#4d8dff', '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z" fill="none" stroke="#4d8dff" stroke-width="2.400"/>'],
-};
 function tokIcon(t) {
-  const [c, g] = PAD[t.pad] || PAD.Studio;
-  return `<span class="tp-ti"><img class="tp-px" src="${pixelSrc(t.seed, t.hue)}" alt=""><span class="tp-bd" style="--c:${c}" title="Solana · ${esc(t.pad || '')}"><img src="assets/chains/solana.png" alt="">${platformLogo(t.pad) ? `<img src="${platformLogo(t.pad)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>`}</span></span>`;
+  return `<span class="tp-ti"><img class="tp-px" src="${pixelSrc(t.seed, t.hue)}" alt=""><span class="tp-bd" style="--c:${platformColor(t.pad)}" title="${esc(t.pad || '')}">${platformMark(t.pad)}</span></span>`;
 }
 
 const DECO = '<svg class="tp-deco" viewBox="0 0 200 90" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-dasharray="0 8" aria-hidden="true"><path d="M2 88V66H18V52H46V66H62V8H90V2H118V20H134V30H150V2H180V14H196V70"/></svg>';

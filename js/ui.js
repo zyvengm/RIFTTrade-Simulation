@@ -1,7 +1,7 @@
 // Komponen UI bersama: ikon, avatar pixel, sheet, toast, kartu token.
 import { S, tokenChange } from './engine.js';
 import { fmtUsd, fmtPct, fmtAge, fmtNum, cls, esc, mulberry32, hashStr } from './util.js';
-import { platformLogo } from './platforms.js';
+import { platformMark } from './platforms.js';
 export { hashStr };
 
 const st = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -86,8 +86,8 @@ export function pixelSrc(seed, hue = 270) {
 export function avatar(t, size = '', extra = '') {
   const src = pixelSrc(t.seed ?? hashStr(t.sym || t.handle || 'x'), t.hue ?? 270);
   const k = t.rugged ? 'rug' : t.status === 'migrated' ? 'mig' : '';
-  const logo = platformLogo(t.launchpad);
-  const badge = logo ? `<span class="cb pf" title="${esc(t.launchpad)}"><img src="${logo}" alt=""></span>` : '<span class="cb"><i></i></span>';
+  const mark = platformMark(t.launchpad);
+  const badge = mark ? `<span class="cb pf" title="${esc(t.launchpad)}">${mark}</span>` : '';
   return `<div class="av ${size} ${k} ${extra}"><img src="${src}" alt="">${size.includes('xs') || size.includes('round') ? '' : badge}</div>`;
 }
 export function userAvatar(u, size = 'round s') {
