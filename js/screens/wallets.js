@@ -1,9 +1,11 @@
 // Manage Wallets: daftar wallet, Add Wallet (Create / Import), aksi per wallet, Archived, dan Delete.
 // Semuanya virtual: hanya wallet Solana yang bisa dipakai trading, wallet EVM hanya punya alamat dengan saldo 0.
 import {
-  S, SOL_USD, MAX_WALLETS, walletList, walletById, walletAddress, walletsLocked, createWallet, renameWallet, publishWallet,
-  archiveWallet, restoreWallet, deleteWallet, walletKey, importWallet, convertWallet, switchWallet, tokens,
+  S, SOL_USD, MAX_WALLETS, walletList, walletById, walletAddress, walletsLocked, tokens,
 } from '../engine.js';
+import {
+  createWallet, renameWallet, publishWallet, archiveWallet, restoreWallet, deleteWallet, walletKey, importWallet, convertWallet, switchWallet,
+} from '../walletapi.js';
 import { I, avatar, openSheet, closeSheet, showToast, hashStr, emptyState, emptyWalletIllo } from '../ui.js';
 import { esc, fmtSol, fmtUsd } from '../util.js';
 import { CHAINS, chainById, chainIcon } from '../chains.js';
@@ -48,7 +50,6 @@ function addSheet() {
   const sh = openSheet(`<div class="sh-t">Add Wallet</div>${opt('create', IC.plus, 'Create Wallet', 'New wallet on any chain')}${opt('import', IC.down, 'Import Wallet', 'Restore with a RIFT simulation key')}`);
   sh.addEventListener('click', (e) => {
     const b = e.target.closest('[data-add]'); if (!b) return;
-    if (walletsLocked()) return showToast('Not available on cloud accounts yet', 'err');
     if (b.dataset.add === 'create') chainPick(); else importSheet();
   });
 }
@@ -57,10 +58,10 @@ function chainPick() {
   const sh = openSheet(`<div class="sh-t">Select Chain</div><div class="mw-chains" role="radiogroup">${CHAINS.filter((c) => c.id !== 'all').map((c) => `<div class="opt ${c.id === pick ? 'on' : ''}" data-ch="${c.id}" role="radio" aria-checked="${c.id === pick}" tabindex="0"><span class="l">${chainIcon(c, 36)}<span>${esc(c.name)}</span></span><i class="radio"></i></div>`).join('')}</div>
     <button type="button" class="btn w" data-mk style="margin-top:12px">Create Wallet</button>`);
   const choose = (d) => { pick = d.dataset.ch; sh.querySelectorAll('[data-ch]').forEach((x) => { x.classList.toggle('on', x === d); x.setAttribute('aria-checked', x === d); }); };
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     const d = e.target.closest('[data-ch]'); if (d) return choose(d);
     if (!e.target.closest('[data-mk]')) return;
-    const r = createWallet(pick); if (!r.ok) return showToast(r.err, 'err');
+    const r = await createWallet(pick); if (!r.ok) return showToast(r.err, 'err');
     doneSheet(r.wallet, 'Wallet created successfully');
   });
   sh.addEventListener('keydown', (e) => { const d = e.target.closest('[data-ch]'); if (d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(d); } });
@@ -77,9 +78,9 @@ function importSheet() {
     <p class="mut" style="margin:0 0 12px;line-height:1.45">Restore a wallet you deleted, using its RIFT key (starts with <b>rift-sim-</b>). Never paste a real private key.</p>
     <input class="mw-in" id="mw-key" placeholder="rift-sim-..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="RIFT simulation key">
     <div class="wl-er" id="mw-er" role="alert"></div><button type="button" class="btn w" data-imp>Import</button>`);
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-imp]')) return;
-    const r = importWallet(sh.querySelector('#mw-key').value);
+    const r = await importWallet(sh.querySelector('#mw-key').value);
     if (!r.ok) { sh.querySelector('#mw-er').textContent = r.err; return; }
     closeSheet(); showToast(r.wallet.name + ' restored', 'ok');
   });
@@ -99,7 +100,6 @@ function depositSheet(id) {
   });
 }
 function startTransfer(fromId, toId) {
-  if (walletsLocked()) return showToast('Not available on cloud accounts yet', 'err');
   if (walletList({ kind: 'solana' }).length < 2) return showToast('Create a second Solana wallet first', 'err');
   const id = toId || fromId;
   transferSheet(() => walletSheet(id), fromId, toId);
@@ -109,12 +109,12 @@ function withdrawSheet(id) {
   if (w.kind !== 'solana') return showToast(EVM_NOTE);
   const sh = openSheet(`<div class="sh-t">Withdraw from ${esc(w.name)}</div>
     <button type="button" class="btn" data-own style="margin-bottom:10px">To my other wallet</button>
-    <button type="button" class="btn w" data-send>Send to a trader</button>`);
-  sh.addEventListener('click', (e) => {
+    <button type="button" class="btn w" data-send ${walletsLocked() ? 'disabled' : ''}>Send to a trader</button>${walletsLocked() ? '<p class="wl-note">Sending to traders is not available on cloud accounts yet.</p>' : ''}`);
+  sh.addEventListener('click', async (e) => {
     if (e.target.closest('[data-own]')) return startTransfer(w.id);
     if (!e.target.closest('[data-send]')) return;
     // Kirim memakai Buying Power wallet aktif, jadi wallet ini dijadikan aktif dulu.
-    if (!w.active) { const r = switchWallet(w.id); if (!r.ok) return showToast(r.err, 'err'); showToast('Using ' + w.name); }
+    if (!w.active) { const r = await switchWallet(w.id); if (!r.ok) return showToast(r.err, 'err'); showToast('Using ' + w.name); }
     closeSheet(); sendFlow();
   });
 }
@@ -127,9 +127,9 @@ function convertSheet(id) {
   const sh = openSheet(`<div class="sh-t">Convert to SOL</div><p class="mut" style="margin:0 0 12px;line-height:1.45">Sells every token in ${esc(w.name)} at the current price.</p>
     <div class="mw-chains">${held.map(([tid, p]) => `<div class="opt"><span>${esc(p.sym)}</span><span class="mut">${tokens.get(tid) ? '' : 'Unavailable'}</span></div>`).join('')}</div>
     <button type="button" class="btn w" data-cv style="margin-top:12px">Convert ${held.length} token${held.length > 1 ? 's' : ''}</button>`);
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-cv]')) return;
-    const r = convertWallet(id); if (!r.ok) return showToast(r.err, 'err');
+    const r = await convertWallet(id); if (!r.ok) return showToast(r.err, 'err');
     showToast(r.failed ? `Converted ${r.sold}, ${r.failed} failed (slippage)` : `Converted ${r.sold} to SOL`, r.failed ? 'err' : 'ok');
     walletSheet(id);
   });
@@ -138,9 +138,9 @@ function renameSheet(id) {
   const w = walletById(id); if (!w) return;
   const sh = openSheet(`<div class="sh-t">Rename</div><input class="mw-in" id="mw-nm" maxlength="20" value="${esc(w.name)}" aria-label="Wallet name">
     <div class="wl-er" id="mw-er" role="alert"></div><button type="button" class="btn w" data-ok>Save</button>`);
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-ok]')) return;
-    const r = renameWallet(id, sh.querySelector('#mw-nm').value);
+    const r = await renameWallet(id, sh.querySelector('#mw-nm').value);
     if (!r.ok) { sh.querySelector('#mw-er').textContent = r.err; return; }
     closeSheet(); showToast('Wallet renamed', 'ok');
   });
@@ -155,10 +155,11 @@ function exportSheet(id) {
   const sh = openSheet(`<div class="sh-t">Export Private key</div><p class="mut" style="margin:0 0 12px;line-height:1.45">Type your username <b>${esc(S.handle)}</b> to verify.</p>
     <input class="mw-in" id="mw-u" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Username">
     <div class="wl-er" id="mw-er" role="alert"></div><button type="button" class="btn w" data-ok>Verify</button>`);
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-ok]')) return;
     if (sh.querySelector('#mw-u').value.trim().replace(/^@/, '').toLowerCase() !== S.handle.toLowerCase()) { sh.querySelector('#mw-er').textContent = 'Username does not match'; return; }
-    const key = walletKey(id);
+    const key = await walletKey(id);
+    if (!key) return showToast('Cannot export the key right now', 'err');
     const s2 = openSheet(`<div class="sh-t">${esc(w.name)} key</div><div class="mw-key">${key}</div><p class="mut" style="margin:0 0 14px;line-height:1.45">A simulation key. It only restores this wallet inside RIFT.</p><button type="button" class="btn w" data-cp>Copy key</button>`);
     s2.addEventListener('click', (ev) => { if (ev.target.closest('[data-cp]')) copy(key, 'Key copied'); });
   });
@@ -172,7 +173,7 @@ function walletSheet(id) {
     <div class="mw-acts">${act('convert', IC.convert, 'Convert', 'Convert your tokens to SOL')}${act('transfer', IC.transfer, 'Transfer', 'From your other RIFT wallets')}${act('rename', IC.rename, 'Rename', 'Shown across the app')}
     ${act('public', IC.pub, w.pub ? 'Public' : 'Set as Public', w.pub ? 'This wallet shows on your profile.' : 'Show this wallet on your profile. Can\'t be undone.', w.pub)}
     ${act('archive', IC.archive, 'Archive', 'Hide from the list. Restore any time.')}${act('delete', IC.trash, 'Delete Wallet', 'You keep the key. Re-import any time.')}${act('export', IC.lock, 'Export Private key', 'Requires account verification')}</div>`);
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     if (copied(e)) return;
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a;
@@ -181,8 +182,8 @@ function walletSheet(id) {
     if (a === 'convert') return convertSheet(id);
     if (a === 'transfer') return w.kind === 'solana' ? startTransfer(null, id) : showToast(EVM_NOTE);
     if (a === 'rename') return renameSheet(id);
-    if (a === 'public') return confirmSheet('Set as Public', `Show ${esc(w.name)} on your profile. This can't be undone.`, 'Set as Public', () => { publishWallet(id); walletSheet(id); });
-    if (a === 'archive') { const r = archiveWallet(id); if (!r.ok) return showToast(r.err, 'err'); closeSheet(); return showToast(w.name + ' archived'); }
+    if (a === 'public') return confirmSheet('Set as Public', `Show ${esc(w.name)} on your profile. This can't be undone.`, 'Set as Public', async () => { const r = await publishWallet(id); if (!r.ok) return showToast(r.err, 'err'); walletSheet(id); });
+    if (a === 'archive') { const r = await archiveWallet(id); if (!r.ok) return showToast(r.err, 'err'); closeSheet(); return showToast(w.name + ' archived'); }
     if (a === 'delete') { closeSheet(); location.hash = '#/wallets/delete-' + id; return; }
     if (a === 'export') exportSheet(id);
   });
@@ -207,7 +208,7 @@ export function mount(root, { arg } = {}) {
     const list = walletList();
     el.innerHTML = header('Manage Wallets', true) + `<div class="mw-list">${list.map((w) => rowHtml(w)).join('')}</div>
       <button type="button" class="mw-arc" data-go="#/wallets/archived">Archived Wallets ›</button>
-      ${walletsLocked() ? '<p class="mw-note">Extra wallets are not available on cloud accounts yet.</p>' : `<p class="mw-note">Up to ${MAX_WALLETS} Solana and ${MAX_WALLETS} EVM wallets.</p>`}`;
+      <p class="mw-note">Up to ${MAX_WALLETS} Solana and ${MAX_WALLETS} EVM wallets.</p>`;
   }
   function drawDelete() {
     const w = walletById(delId);
@@ -219,13 +220,13 @@ export function mount(root, { arg } = {}) {
   }
 
   el.addEventListener('change', (e) => { if (e.target.id === 'mw-ok') el.querySelector('[data-del]').disabled = !e.target.checked; });
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
     if (copied(e)) return;
     if (e.target.closest('[data-plus]')) return addSheet();
     const rs = e.target.closest('[data-restore]');
-    if (rs) { e.stopPropagation(); const r = restoreWallet(rs.dataset.restore); if (!r.ok) return showToast(r.err, 'err'); showToast('Wallet restored', 'ok'); return; }
+    if (rs) { e.stopPropagation(); const r = await restoreWallet(rs.dataset.restore); if (!r.ok) return showToast(r.err, 'err'); showToast('Wallet restored', 'ok'); return; }
     if (e.target.closest('[data-del]')) {
-      const r = deleteWallet(delId); if (!r.ok) return showToast(r.err, 'err');
+      const r = await deleteWallet(delId); if (!r.ok) return showToast(r.err, 'err');
       showToast('Wallet deleted'); history.length > 1 ? history.back() : location.replace('#/wallets'); return;
     }
     const row = e.target.closest('[data-w]'); if (row && !archived) walletSheet(row.dataset.w);

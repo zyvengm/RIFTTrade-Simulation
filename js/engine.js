@@ -1,7 +1,7 @@
 // Engine simulasi pasar RIFT + state pemain. Semua uang virtual.
 import { CONFIG } from './config.js';
 import { makeCA, reserveCA } from './address.js';
-import { rnd, rint, pick, clamp, gauss, mulberry32, shortAddr } from './util.js';
+import { rnd, rint, pick, clamp, gauss, mulberry32, shortAddr, hashStr } from './util.js';
 
 const KEY = 'rift.save.v' + CONFIG.version;
 let solUsd = CONFIG.solUsd, solSrc = 'fallback';
@@ -230,7 +230,8 @@ function restoreHeld() {
     reserveCA(t.ca);
     tokens.set(id, t);
   }
-  for (const [id, pos] of Object.entries(S.positions)) {
+  const all = [S.positions, ...(S.wallets || []).map((w) => (w.data ? w.data.positions : {}))];
+  for (const [id, pos] of all.flatMap((p) => Object.entries(p))) {
     if (tokens.has(id) || !(pos.qty > 0)) continue;
     const t = makeToken({ name: pos.name || pos.sym, sym: pos.sym, mc: Math.max(600, ((pos.costSol * SOL()) / pos.qty) * 1e9) });
     // id lama dipertahankan (server cloud memakainya sebagai token_key); CA tetap unik.
@@ -314,6 +315,7 @@ function awardVolume(usd) {
 }
 
 export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
+  if (walletBusy) return { ok: false, err: 'Switching wallet, try again' };
   if (S.banned) return { ok: false, err: 'Account suspended by admin' };
   const t = tokens.get(tokenId);
   const p = S.presets[presetIdx] || S.presets[0];
@@ -339,6 +341,7 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
 }
 
 export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
+  if (walletBusy) return { ok: false, err: 'Switching wallet, try again' };
   if (S.banned) return { ok: false, err: 'Account suspended by admin' };
   const t = tokens.get(tokenId);
   const pos = S.positions[tokenId];
@@ -481,9 +484,9 @@ export function walletKey(id) {
 }
 // Hanya memulihkan wallet yang pernah dihapus di akun ini. Input lain ditolak dan tidak disimpan.
 export function importWallet(key) {
-  if (cloudLock()) return lockedErr();
   const k = String(key || '').trim();
   if (!k.startsWith('rift-sim-')) return { ok: false, err: 'Only RIFT simulation keys (rift-sim-...) work here. Never paste a real private key.' };
+  if (cloudLock()) return lockedErr();
   if (S.wallets.some((w) => w.key === k)) return { ok: false, err: 'This wallet is already in your list' };
   const w = S.removed.find((x) => x.key === k);
   if (!w) return { ok: false, err: 'No deleted wallet matches this key' };
@@ -516,10 +519,40 @@ export function transferWallet(fromId, toId, amount) {
   save(); emit('state');
   return { ok: true, sol };
 }
-// Akun cloud hanya punya satu wallet (server menyimpan satu saldo): pakai wallet utama, dan bersihkan saat sign out.
-export function useMainWallet() {
-  const m = S.wallets.find(usable);
-  if (m && m.id !== S.wallet) { stashActive(); adoptWallet(m); restoreHeld(); save(); }
+// ---------- Wallet akun cloud (server adalah sumber kebenaran, lihat js/cloud.js) ----------
+let walletBusy = false; // selama server memindahkan wallet, trade ditahan supaya tidak masuk ke wallet yang salah
+export const setWalletBusy = (v) => { walletBusy = v; };
+export const refreshWallets = () => emit('state');
+function serverPositions(rows, prev) {
+  const out = {};
+  for (const r of rows || []) {
+    const old = prev[r.token_key] || { sym: r.sym, name: r.sym, hue: hashStr(r.sym) % 360, firstBuy: Date.now() };
+    out[r.token_key] = { ...old, qty: +r.qty, costSol: +r.cost_sol, realized: +r.realized_sol, closed: !(+r.qty > 0) };
+  }
+  return out;
+}
+// Samakan daftar wallet lokal dengan tabel rift_wallets. Order, riwayat equity dan trade per wallet tetap disimpan lokal.
+export function syncWallets(rows) {
+  const act = rows.find((r) => r.is_active);
+  if (!act) return;
+  const snap = (w) => { if (w.id !== S.wallet) return w.data || blankData(); const d = {}; for (const f of WF) d[f] = S[f]; return d; };
+  const known = new Map(S.wallets.map((w) => [w.id, { data: snap(w), addrs: w.addrs }]));
+  if (!rows.some((r) => known.has(r.id))) known.set(act.id, known.get(S.wallet)); // sinkron pertama: data lokal milik wallet aktif
+  const next = rows.filter((r) => !r.deleted).map((r) => {
+    const old = known.get(r.id) || { data: blankData(), addrs: {} }, d = old.data;
+    if (!r.is_active) {
+      d.balance = +r.sol; d.positions = serverPositions(r.positions, d.positions);
+      d.realized = Object.values(d.positions).reduce((n, p) => n + p.realized, 0);
+    }
+    d.startBalance = +r.start_sol;
+    return { id: r.id, name: r.name, kind: r.kind, chain: r.chain, pub: r.is_public, archived: r.archived, hue: hashStr(r.id) % 360,
+      born: Date.parse(r.created_at), addrs: { ...old.addrs, [r.kind === 'solana' ? 'solana' : 'evm']: r.addr }, key: r.sim_key || undefined, data: r.is_active ? null : d };
+  });
+  const d = (known.get(act.id) || { data: blankData() }).data;
+  for (const f of WF) S[f] = d[f];
+  S.startBalance = +act.start_sol;
+  S.wallets = next; S.wallet = act.id; S.removed = [];
+  save();
 }
 export function resetWallets() { S.wallets = []; S.wallet = ''; S.removed = []; ensureWallets(S); }
 
@@ -531,6 +564,7 @@ export function cancelOrder(id) {
   const o = S.orders.find((x) => x.id === id); if (o && o.status === 'open') { o.status = 'cancelled'; save(); emit('state'); }
 }
 function checkOrders() {
+  if (walletBusy) return;
   for (const o of S.orders) {
     if (o.status !== 'open') continue;
     const t = tokens.get(o.tokenId); if (!t) continue;

@@ -1,5 +1,6 @@
 // Sheet "<Chain> Wallets": pilih wallet aktif, buat wallet baru, dan pindahkan SOL antar wallet.
-import { S, walletList, walletAddress, switchWallet, createWallet, transferWallet, walletsLocked, MAX_WALLETS, SOL_USD } from './engine.js';
+import { S, walletList, walletAddress, MAX_WALLETS, SOL_USD } from './engine.js';
+import { switchWallet, createWallet, transferWallet } from './walletapi.js';
 import { I, avatar, openSheet, closeSheet, showToast, hashStr } from './ui.js';
 import { esc, fmtSol, fmtUsd } from './util.js';
 import { chainBadge } from './sheets.js';
@@ -12,7 +13,6 @@ const copy = async (txt) => { try { await navigator.clipboard.writeText(txt); } 
 export function walletsSheet({ chainId = 'solana', onChange } = {}) {
   const ch = chainById(chainId), sim = ch.id === 'solana', kind = sim ? 'solana' : 'evm';
   let pick = S.wallet;
-  const locked = walletsLocked();
 
   function html() {
     const list = walletList({ kind });
@@ -26,12 +26,12 @@ export function walletsSheet({ chainId = 'solana', onChange } = {}) {
         <span class="wl-v"><b>${fmtUsd(usd)}</b><span><i class="wl-sol">${I.sol}</i>${fmtSol(sol, 4)}</span></span>
         <i class="wl-ck" aria-hidden="true"></i></div>`;
     }).join('');
-    const note = locked ? `<p class="wl-note">Extra wallets are not available on cloud accounts yet.</p>` : !sim ? `<p class="wl-note">RIFT simulates Solana only, so ${esc(ch.name)} wallets stay empty.</p>` : '';
+    const note = !sim ? `<p class="wl-note">RIFT simulates Solana only, so ${esc(ch.name)} wallets stay empty.</p>` : '';
     return `<div class="sh-t wl-t">${chainBadge(ch.name, 34)}<span>${esc(ch.name)} Wallets</span></div>
       <div class="wl-hd"><span>Wallets <b>${list.some((w) => w.id === pick) ? 1 : 0}/${list.length}</b></span><span>Tap a wallet to use it</span></div>
       <div class="wl-list">${rows}</div>${note}
-      <div class="wl-act"><button type="button" class="btn" data-new ${locked || list.length >= MAX_WALLETS ? 'disabled' : ''}>+ Create wallet</button>
-        <button type="button" class="btn" data-xfer ${locked || list.length < 2 || !sim ? 'disabled' : ''}>Transfer</button></div>
+      <div class="wl-act"><button type="button" class="btn" data-new ${list.length >= MAX_WALLETS ? 'disabled' : ''}>+ Create wallet</button>
+        <button type="button" class="btn" data-xfer ${list.length < 2 || !sim ? 'disabled' : ''}>Transfer</button></div>
       <button type="button" class="wl-mng" data-manage>Manage wallets ›</button>
       <div class="wl-apply"><button type="button" class="btn w" data-apply>Apply (1)</button></div>`;
   }
@@ -43,17 +43,17 @@ export function walletsSheet({ chainId = 'solana', onChange } = {}) {
     const row = e.target.closest('.wl-row'); if (row) { pick = row.dataset.id; draw(); return true; }
     return false;
   };
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     if (pickRow(e)) return;
     if (e.target.closest('[data-new]')) {
-      const r = createWallet(ch.id); if (!r.ok) return showToast(r.err, 'err');
+      const r = await createWallet(ch.id); if (!r.ok) return showToast(r.err, 'err');
       if (sim) pick = r.wallet.id; draw(); showToast(r.wallet.name + ' created'); return;
     }
     if (e.target.closest('[data-xfer]')) return transferSheet(() => walletsSheet({ chainId, onChange }), pick);
     if (e.target.closest('[data-manage]')) { closeSheet(); location.hash = '#/wallets'; return; }
     if (e.target.closest('[data-apply]')) {
       if (!sim) return closeSheet();
-      const r = switchWallet(pick); if (!r.ok) return showToast(r.err, 'err');
+      const r = await switchWallet(pick); if (!r.ok) return showToast(r.err, 'err');
       closeSheet();
       if (r.wallet) showToast('Using ' + r.wallet.name);
       if (onChange) onChange();
@@ -77,12 +77,12 @@ export function transferSheet(back, fromId, toId) {
     <div class="wl-er" id="tf-er" role="alert"></div>
     <div class="wl-act"><button type="button" class="btn" data-back>Back</button><button type="button" class="btn w" id="tf-go">Transfer</button></div>`);
   const $ = (s) => sh.querySelector(s), bal = (id) => (list.find((w) => w.id === id) || { balance: 0 }).balance;
-  sh.addEventListener('click', (e) => {
+  sh.addEventListener('click', async (e) => {
     const p = e.target.closest('[data-p]');
     if (p) { $('#tf-n').value = (Math.floor(bal($('#tf-a').value) * (+p.dataset.p / 100) * 1e4) / 1e4).toString(); return; }
     if (e.target.closest('[data-back]')) return back();
     if (e.target.closest('#tf-go')) {
-      const r = transferWallet($('#tf-a').value, $('#tf-b').value, parseFloat($('#tf-n').value));
+      const r = await transferWallet($('#tf-a').value, $('#tf-b').value, parseFloat($('#tf-n').value));
       if (!r.ok) { $('#tf-er').textContent = r.err; return; }
       showToast('Moved ' + r.sol + ' SOL', 'ok'); back();
     }

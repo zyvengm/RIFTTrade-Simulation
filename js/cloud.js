@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import * as E from './engine.js';
 import { hashStr } from './util.js';
+import { makeCA } from './address.js';
 
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm';
 let sb = null, user = null, offline = false, pending = 0, failed = false, chain = Promise.resolve();
@@ -106,19 +107,60 @@ export async function init() {
   return user;
 }
 
+// Daftar wallet di server (dibuat saat pertama kali). null = gagal dibaca.
+async function fetchWallets(c) {
+  const read = () => c.from('rift_wallets').select('*').order('created_at');
+  let r = await read();
+  if (!r.error && !r.data.length) {
+    const init = await c.rpc('rift_wallet_init', { p_addr: E.walletAddress(E.S.wallet, 'solana') || makeCA('solana') });
+    if (init.error) return null;
+    r = await read();
+  }
+  return r.error ? null : r.data;
+}
+
+// Operasi wallet lewat fungsi server. Antre di belakang trade yang belum terkirim, lalu state ditarik ulang.
+let walletBusy = false, walletGen = 0; // walletGen: hasil pull yang dimulai sebelum operasi wallet dibuang
+export async function walletRpc(fn, args) {
+  if (walletBusy) return { ok: false, err: 'Please wait a moment' };
+  walletBusy = true; E.setWalletBusy(true);
+  const job = chain.then(async () => {
+    const c = await client();
+    walletGen++;
+    const { data, error } = await c.rpc(fn, args);
+    walletGen++;
+    if (error) return { ok: false, err: error.message };
+    await pull(false);
+    return { ok: true, data };
+  }).catch((e) => { console.error(e); return { ok: false, err: 'Cannot reach the account server' }; });
+  chain = job;
+  const r = await job;
+  walletBusy = false; E.setWalletBusy(false);
+  E.refreshWallets();
+  return r;
+}
+
 // Tarik saldo & posisi (dan riwayat trade bila full) dari server ke state lokal.
 export async function pull(full = false) {
   if (!user) return false;
-  E.useMainWallet();
+  const gen = walletGen;
   const c = await client();
+  const wallets = await fetchWallets(c);
+  const active = wallets && wallets.find((w) => w.is_active);
+  if (active && active.id !== E.S.wallet) full = true; // wallet aktif berubah: riwayat trade ikut ditarik
   const q = [
     c.from('rift_balances').select('sol').maybeSingle(),
     c.from('rift_positions').select('token_key,sym,qty,cost_sol,realized_sol'),
   ];
-  if (full) q.push(c.from('rift_trades').select('id,token_key,sym,side,sol,qty,price_usd,fee_sol,pnl_sol,created_at').order('created_at', { ascending: false }).limit(100));
+  if (full) {
+    let tq = c.from('rift_trades').select('id,token_key,sym,side,sol,qty,price_usd,fee_sol,pnl_sol,created_at').order('created_at', { ascending: false }).limit(100);
+    if (active) tq = tq.eq('wallet_id', active.id);
+    q.push(tq);
+  }
   const [b, p, t] = await Promise.all(q);
-  if (b.error || p.error || (t && t.error)) return false;
+  if (!wallets || b.error || p.error || (t && t.error) || gen !== walletGen) return false;
   if (pending > 0) return false; // ada trade baru yang belum terkirim; tarik ulang nanti
+  E.syncWallets(wallets);
   const S = E.S;
   if (b.data) S.balance = +b.data.sol;
   const seen = new Set();
