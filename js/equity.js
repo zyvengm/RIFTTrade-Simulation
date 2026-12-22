@@ -8,9 +8,10 @@ const SAMPLE_MS = 15000, SAVE_MS = 60000, MAX_PTS = 6000;
 // [umur maksimum, jarak minimum antar titik]. Titik tiap 15 dtk untuk 1 jam terakhir, lalu 1 mnt, 10 mnt, 1 jam, 6 jam.
 export const TIERS = [[36e5, 0], [864e5, 6e4], [7 * 864e5, 6e5], [30 * 864e5, 36e5], [Infinity, 216e5]];
 
+// Riwayat dipisah per akun dan per wallet aktif, karena total aset tiap wallet berbeda.
 // Titik: { t: waktu (ms), v: total aset (SOL), k: modal bersih (SOL) }. PnL = v - k, jadi kirim dana tidak dihitung rugi.
 let cur = { key: '', arr: [] }, lastT = 0, lastSave = 0, dirty = false;
-const keyNow = () => { const u = cloud.getUser(); return 'rift.eqh.v1.' + (u ? u.id : 'local'); };
+const keyNow = () => { const u = cloud.getUser(); return 'rift.eqh.v1.' + (u ? u.id : 'local') + '.' + (S.wallet || 0); };
 
 export function compact(arr, now) {
   const out = [];
