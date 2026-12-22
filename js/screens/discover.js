@@ -27,7 +27,7 @@ let tab = 'watch', q = '', grp = 'all', tfI = loadTf(), sortI = 0, desc = true, 
 
 export function mount(root) {
   root.innerHTML = `
-    <div class="hd"><button data-go="#/portfolio" aria-label="Profile">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round s')}</button>
+    <div class="hd"><button data-go="#/settings" aria-label="Settings">${userAvatar({ handle: S.handle, hue: 280, me: true }, 'round s')}</button>
       <div class="search">${I.search}<input id="q" placeholder="🔥 Search name / ticker / CA" value="" autocomplete="off"></div>
       <button class="ib" data-go="#/rewards" aria-label="Rewards">${I.gift}</button>
       <button class="ib" data-bell aria-label="Notifications">${I.bell}</button></div>
