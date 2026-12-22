@@ -5,7 +5,7 @@ import { esc } from './util.js';
 export const defaultFF = () => ({ trades: true, callout: true, rwa: true, min: '', mcMin: '', mcMax: '' });
 export const ffActive = (f) => { const d = defaultFF(); return Object.keys(d).some((k) => f[k] !== d[k]); };
 
-const bx = (on) => `<span class="bx" style="display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:6px;background:${on ? '#f2f2f2' : 'transparent'};box-shadow:${on ? 'none' : 'inset 0 0 1.5px 1px #6b6b6b'};color:#000">${on ? I.check.replace('<svg', '<svg width="16" height="16"') : ''}</span>`;
+const bx = (on) => `<span class="bx" style="display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:6px;background:${on ? '#f2f2f2' : 'transparent'};box-shadow:${on ? 'none' : 'inset 0 0 0 1.5px #6b6b6b'};color:#000">${on ? I.check.replace('<svg', '<svg width="16" height="16"') : ''}</span>`;
 const INP = 'width:100%;height:56px;box-sizing:border-box;border:0;border-radius:14px;background:#232323;color:#fff;font:inherit;font-size:18px;padding:0 18px;outline:none';
 const LBL = 'color:#bdbdbd;font-size:17px;margin:22px 0 10px';
 const btn = 'flex:1;height:52px;border:0;border-radius:26px;font:inherit;font-size:17px;font-weight:700;cursor:pointer';
