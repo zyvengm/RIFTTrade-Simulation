@@ -4,6 +4,7 @@ import { I, avatar, userAvatar, openSheet, closeSheet, selectSheet, emptyState, 
 import { drawChart } from '../chart.js';
 import { fmtUsd, fmtPrice, fmtPct, fmtSol, fmtNum, fmtAge, cls, esc, shortAddr, mulberry32, fmtTime } from '../util.js';
 import { shortCA } from '../address.js';
+import { tp, floating, webview, confirmTrade } from '../tradeprefs.js';
 
 const TFS = [[1, '1s'], [5, '5s'], [30, '30s'], [60, '1m']];
 const MORE = [[15, '15s'], [300, '5m']];
@@ -45,7 +46,7 @@ export function mount(root, { arg }) {
     <div class="ttabs" id="ttabs"></div>
     <div id="tc" style="min-height:260px"></div>
     <div style="height:110px"></div>
-    <div class="tbar"><button class="btn buy" data-buy>Buy</button><button class="btn sell" data-sell>Sell</button><button class="ql" data-ql>${I.bolt}</button></div>`;
+    <div class="tbar"><button class="btn buy" data-buy>Buy</button><button class="btn sell" data-sell>Sell</button>${floating() ? `<button class="ql" data-ql>${I.bolt}</button>` : ''}</div>`;
   const $ = (s) => root.querySelector(s);
   function btns() {
     root.querySelectorAll('[data-tf]').forEach((b) => b.classList.toggle('on', +b.dataset.tf === tf));
@@ -89,10 +90,12 @@ export function mount(root, { arg }) {
     $('#ss').innerHTML = di('Bundler', t.bundlers.toFixed(2) + '%', t.bundlers > 8 ? 'dn' : 'up') + di('Phishing', (t.risk * 18).toFixed(2) + '%', t.risk > 0.5 ? 'dn' : 'up') + di('Holders', fmtNum(t.holders)) + di('Insiders', Math.round(t.risk * 12) + '%', t.risk > 0.6 ? 'dn' : '') + di('Snipers', t.snipers + '%', t.snipers > 6 ? 'dn' : '') + di('Dex Paid', t.risk < 0.4 ? 'Paid' : 'Unpaid', t.risk < 0.4 ? 'up' : 'warn');
     const p = S.positions[t.id];
     const avg = p && p.qty > 0 ? ((p.costSol * SOL_USD()) / p.qty) * t.supply : null;
-    drawChart($('#cv'), t, { tf, ind, avgBuyMc: avg });
+    const wv = webview(); $('#indr').style.display = wv ? 'none' : '';
+    drawChart($('#cv'), t, { tf, ind: wv ? {} : ind, avgBuyMc: avg, line: wv });
     if (tab === 'activity') content();
   }
   // ---------- sheets ----------
+  const initPct = (pos) => { const v = posValue(t.id); return v > 0 ? Math.min(100, Math.max(1, Math.ceil((pos.costSol / v) * 100))) : 100; };
   function tradeSheet(side0) {
     let side = side0, mode = 'market', sel = S.preset, otype = 'tp';
     const sh = openSheet('');
@@ -101,7 +104,7 @@ export function mount(root, { arg }) {
       sh.innerHTML = `<div class="grab"></div>
         <div class="seg acc ${side === 'sell' ? 'sell' : ''}"><button data-sd="buy" class="${side === 'buy' ? 'on' : ''}">Buy</button><button data-sd="sell" class="${side === 'sell' ? 'on' : ''}">Sell</button></div>
         <div class="chips" style="padding:0 0 8px"><button class="chip ${mode === 'market' ? 'on' : ''}" data-m="market">Market</button><button class="chip ${mode === 'limit' ? 'on' : ''}" data-m="limit">Limit</button><span class="sp"></span><span class="mut" style="font-size:13px">Balance ${fmtSol(S.balance, 4)} SOL${pos && pos.qty > 0 ? ' · ' + fmtNum(pos.qty) + ' ' + esc(t.sym) : ''}</span></div>
-        ${side === 'buy' ? `<div class="qa">${S.quickBuy.map((v) => `<button data-a="${v}">${v}</button>`).join('')}</div><div class="field"><input id="amt" type="number" inputmode="decimal" step="0.01" min="0" value="${S.quick}"><span>SOL</span></div>` : `<div class="qa">${[25, 50, 75, 100].map((v) => `<button data-a="${v}">${v}%</button>`).join('')}</div><div class="field"><input id="amt" type="number" inputmode="decimal" min="1" max="100" value="100"><span>%</span></div>`}
+        ${side === 'buy' ? `<div class="qa">${S.quickBuy.map((v) => `<button data-a="${v}">${v}</button>`).join('')}</div><div class="field"><input id="amt" type="number" inputmode="decimal" step="0.01" min="0" value="${S.quick}"><span>SOL</span></div>` : `<div class="qa">${[25, 50, 75, 100].map((v) => `<button data-a="${v}">${v}%</button>`).join('')}${tp().sellInits && pos && pos.qty > 0 ? `<button data-a="${initPct(pos)}">Init</button>` : ''}</div><div class="field"><input id="amt" type="number" inputmode="decimal" min="1" max="100" value="100"><span>%</span></div>`}
         ${mode === 'limit' ? `<div class="lbl">${side === 'buy' ? 'Buy when market cap falls to' : 'Trigger market cap'}</div><div class="field"><input id="trig" type="number" value="${Math.round(t.mc * (side === 'buy' ? 0.8 : 1.5))}"><span>MC $</span></div>${side === 'sell' ? `<div class="seg"><button data-ot="tp" class="${otype === 'tp' ? 'on' : ''}">Take profit</button><button data-ot="sl" class="${otype === 'sl' ? 'on' : ''}">Stop loss</button></div>` : ''}` : ''}
         <div class="qa">${S.presets.map((q, i) => `<button data-p="${i}" class="${i === sel ? 'on' : ''}">P${i + 1}</button>`).join('')}</div>
         <div class="mut" style="font-size:12.5px;margin-bottom:12px">Slippage ${side === 'buy' ? p.slip : p.sellSlip ?? p.slip}% · Fee ${p.fee} SOL · Tip ${p.tip} SOL · Anti-MEV ${p.mev}</div>
@@ -121,9 +124,9 @@ export function mount(root, { arg }) {
           placeOrder(side === 'buy' ? { tokenId: t.id, sym: t.sym, type: 'buy', trigMc: trig, sol: v } : { tokenId: t.id, sym: t.sym, type: otype, trigMc: trig, pct: v });
           closeSheet(); return;
         }
-        const r = side === 'buy' ? buy(t.id, v, sel) : sell(t.id, v, sel);
-        if (!r.ok) { err.textContent = r.err; return; }
-        closeSheet(); update();
+        const run = () => { const r = side === 'buy' ? buy(t.id, v, sel) : sell(t.id, v, sel); if (!r.ok) { err.textContent = r.err; return; } closeSheet(); update(); };
+        if (!(v > 0)) { err.textContent = 'Enter an amount'; return; }
+        confirmTrade({ side, sym: esc(t.sym), amount: side === 'buy' ? v + ' SOL' : v + '%' }, run);
       }
     });
     render();
@@ -183,7 +186,7 @@ export function mount(root, { arg }) {
     if (e.target.closest('[data-hold]')) { holdOnly = !holdOnly; content(); return; }
     if (e.target.closest('[data-buy]')) return tradeSheet('buy');
     if (e.target.closest('[data-sell]')) return tradeSheet('sell');
-    if (e.target.closest('[data-ql]')) { const r = buy(t.id, S.quick); if (!r.ok) showToast(r.err, 'err'); else update(); return; }
+    if (e.target.closest('[data-ql]')) { confirmTrade({ side: 'buy', sym: esc(t.sym), amount: S.quick + ' SOL' }, () => { const r = buy(t.id, S.quick); if (!r.ok) showToast(r.err, 'err'); else update(); }); return; }
     if (e.target.closest('[data-info]')) return infoSheet('data');
     if (e.target.closest('[data-ph]')) return import('../sheets.js').then((m) => m.presetSheet());
     if (e.target.closest('[data-copy]')) { try { navigator.clipboard.writeText(t.ca); } catch (er) { /* abaikan */ } showToast('CA copied'); return; }
