@@ -612,3 +612,4 @@ sub { font-size: .68em; vertical-align: baseline; position: relative; top: .3em;
 .tr-er { min-height: 18px; margin: -6px 0 8px; font-size: 13px; color: var(--dn); }
 /* #app memakai overflow-x:hidden (jadi scroll container, sticky tidak menempel). Di layar Traders diganti clip. */
 #app.x-clip { overflow-x: clip; }
+.radio.on { border: 0; background: radial-gradient(circle, #000 0 4px, #fff 4.5px); }
