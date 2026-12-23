@@ -28,7 +28,8 @@ export function mount(root) {
   function draw() {
     if (paused) return;
     const sol = chains.includes('solana'); // semua token simulasi ada di Solana
-    const rows = !sol ? [] : listTokens((t) => (tab === 'new' ? t.status === 'new' && !t.rugged : tab === 'almost' ? t.status === 'almost' && !t.rugged : t.status === 'migrated' && !t.rugged) && (!pads.length || pads.includes(t.launchpad)))
+    // token dari data asli CoinGecko (t.ext) hanya tampil di Discover > Hot Searches / Trending
+    const rows = !sol ? [] : listTokens((t) => !t.ext && (tab === 'new' ? t.status === 'new' && !t.rugged : tab === 'almost' ? t.status === 'almost' && !t.rugged : t.status === 'migrated' && !t.rugged) && (!pads.length || pads.includes(t.launchpad)))
       .sort((a, b) => (tab === 'migrated' ? b.vol - a.vol : b.born - a.born)).slice(0, 40);
     list.innerHTML = rows.length ? rows.map(tab === 'new' ? newCard : tokenCard).join('') : emptyState(sol ? 'Waiting for tokens...' : 'No tokens on these chains yet. Select Solana to see the market');
   }
