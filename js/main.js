@@ -17,6 +17,7 @@ import * as notify from './screens/notify.js';
 import * as notifier from './notify.js';
 import * as wallets from './screens/wallets.js';
 import { loadSolPrice } from './price.js';
+import { startTrending } from './trending.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
 import * as login from './screens/login.js';
@@ -123,6 +124,7 @@ E.setSolUsd(px.price, px.src);
 await cloud.init(); // pulihkan sesi Supabase dan tarik saldo/posisi dari server (bila dikonfigurasi)
 cloud.start();
 E.start();
+startTrending(); // isi Hot Searches dan Trending dari data asli CoinGecko (tidak menahan boot)
 notifier.start();
 route();
 setTimeout(() => { const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 450); }, 700);
