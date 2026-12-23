@@ -1,0 +1,4 @@
+/* Grafik nilai akun di Portfolio: kanvas titik-titik yang bisa digeser (lihat js/equity.js). */
+.pfa-ch { padding: 4px 16px 0; }
+.pfa-cv { display: block; width: 100%; height: 150px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.pfa-dt { margin-left: 8px; color: var(--mut); font-weight: 500; }
