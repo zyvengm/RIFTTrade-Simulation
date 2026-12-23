@@ -139,22 +139,25 @@ function makeToken(opts = {}) {
 function stepToken(t, ts) {
   const age = (ts - t.born) / 1000;
   const prev = t.mc;
+  const vf = t.vf || 1; // faktor volatilitas: token dari data asli dengan market cap besar bergerak jauh lebih tenang
   if (t.rugged) {
     t.mc = Math.max(250, t.mc * (1 - rnd(0.004, 0.03)));
   } else {
     if (t.moodLeft-- <= 0) {
-      t.mood = rnd(-0.012, 0.016) - t.risk * 0.004;
+      t.mood = (rnd(-0.012, 0.016) - t.risk * 0.004) * vf;
       t.moodLeft = rint(15, 70);
-      if (Math.random() < 0.03) { t.mood = rnd(0.03, 0.06); t.moodLeft = rint(5, 14); } // pump
+      if (Math.random() < 0.03) { t.mood = rnd(0.03, 0.06) * vf; t.moodLeft = rint(5, 14); } // pump
     }
     const young = age < 600;
-    const sigma = (young ? 0.035 : 0.018) * (t.status === 'migrated' ? 0.8 : 1);
+    const sigma = (young ? 0.035 : 0.018) * (t.status === 'migrated' ? 0.8 : 1) * vf;
     let r = t.mood + gauss() * sigma;
-    // tarikan balik supaya tidak liar tanpa batas
-    if (t.mc > 400000) r -= 0.004;
+    // tarikan balik supaya tidak liar tanpa batas (token simulasi saja)
+    if (t.mc > 400000 && !t.ext) r -= 0.004;
+    // token dari data asli: ditarik pelan ke market cap asli terbaru
+    if (t.anchor) r -= 0.0015 * Math.log(t.mc / t.anchor);
     t.mc *= Math.exp(r);
-    // rug pull
-    if (age < 3600 && t.mc > 9000 && Math.random() < 0.00022 + t.risk * t.risk * 0.0009) {
+    // rug pull (token dari data asli tidak pernah di-rug)
+    if (!t.ext && age < 3600 && t.mc > 9000 && Math.random() < 0.00022 + t.risk * t.risk * 0.0009) {
       t.mc *= rnd(0.05, 0.2); t.rugged = true; t.devPct = 0;
     }
     t.mc = Math.max(600, t.mc);
@@ -251,8 +254,73 @@ function spawnOne() {
 function prune() {
   if (tokens.size <= CONFIG.maxTokens) return;
   const keep = new Set([...Object.keys(S.positions), ...keptIds()]);
-  const list = [...tokens.values()].filter((t) => !keep.has(t.id)).sort((a, b) => (a.rugged === b.rugged ? a.born - b.born : a.rugged ? -1 : 1));
+  // token dari data asli yang masih ada di daftar Hot Searches / Trending tidak ikut dibuang
+  const list = [...tokens.values()].filter((t) => !keep.has(t.id) && t.hotRank == null && t.trendRank == null).sort((a, b) => (a.rugged === b.rugged ? a.born - b.born : a.rugged ? -1 : 1));
   while (tokens.size > CONFIG.maxTokens && list.length) tokens.delete(list.shift().id);
+}
+
+// ---------- Token dari data asli (CoinGecko: Hot Searches dan Trending) ----------
+// Nama, simbol, market cap, likuiditas, umur, volume, dan perubahan harga 5 menit sampai 24 jam berasal dari data asli.
+// Pergerakan harga setelahnya tetap simulasi, ditarik pelan ke market cap asli terbaru. Token ini bisa dibeli seperti biasa.
+const PC_SECS = { m5: 300, m15: 900, m30: 1800, h1: 3600, h6: 21600, h24: 86400 };
+
+// Perbandingan harga `secs` detik lalu terhadap harga sekarang, dari titik perubahan harga asli
+// (t.anchors = [[detik, rasio], ...] urut naik). Interpolasi log-linear; lebih tua dari titik terakhir dianggap datar.
+export function pastRatio(t, secs) {
+  const a = t.anchors;
+  if (!a || !a.length || secs <= 0) return 1;
+  let p = [0, 1];
+  for (let i = 0; i < a.length; i++) {
+    const q = a[i];
+    if (secs <= q[0]) { const f = (secs - p[0]) / (q[0] - p[0]); return Math.exp(Math.log(p[1]) + f * (Math.log(q[1]) - Math.log(p[1]))); }
+    p = q;
+  }
+  return p[1];
+}
+
+function buildExt(it, tag, key, now) {
+  const mc = it.mc;
+  const t = makeToken({ name: String(it.name).slice(0, 28), sym: String(it.sym).slice(0, 10), mc, risk: tag === 'hot' ? 0.02 : 0.25, launchpad: it.pad || (tag === 'hot' ? 'CoinGecko' : 'DEX') });
+  t.ext = key; t.anchor = mc; t.img = it.img || '';
+  t.vf = mc > 1e9 ? 0.08 : mc > 1e8 ? 0.15 : mc > 1e7 ? 0.3 : mc > 1e6 ? 0.55 : 1;
+  t.born = it.created && it.created < now ? it.created : now - 400 * 864e5;
+  t.anchors = Object.keys(PC_SECS).filter((k) => it.pc && Number.isFinite(it.pc[k]) && it.pc[k] > -99)
+    .map((k) => [PC_SECS[k], clamp(1 / (1 + it.pc[k] / 100), 0.01, 100)]).sort((x, y) => x[0] - y[0]);
+  t.ath = Math.max(mc * 1.02, ...t.anchors.map((a) => mc * a[1]));
+  const txs = it.txs24 > 0 ? it.txs24 : rint(300, 3000);
+  t.vol = it.vol24 > 0 ? it.vol24 : 0;
+  t.txs = txs; t.buys = Math.round(txs * 0.52); t.sells = txs - t.buys;
+  t.holders = clamp(Math.round(txs / 3), 40, 500000);
+  if (it.liq > 0) t.liqUsd = it.liq;
+  // riwayat candle 1 detik (maks 20 menit) mengikuti titik perubahan harga asli, berakhir tepat di market cap asli
+  const n = Math.min(1200, Math.floor((now - t.born) / 1000));
+  let prev = mc * pastRatio(t, n);
+  for (let k = n; k >= 0; k--) {
+    const c = k === 0 ? mc : mc * pastRatio(t, k) * (1 + gauss() * 0.0015 * Math.max(0.3, t.vf));
+    t.candles.push({ t: Math.floor((now - k * 1000) / 1000) * 1000, o: prev, h: Math.max(prev, c) * (1 + Math.random() * 0.002), l: Math.min(prev, c) * (1 - Math.random() * 0.002), c, v: 0 });
+    prev = c;
+  }
+  return t;
+}
+
+// items: daftar dinormalkan dari /api/trending (urut peringkat). tag: 'hot' (Hot Searches) atau 'trend' (Trending).
+export function seedTokens(items, tag) {
+  const field = tag === 'hot' ? 'hotRank' : tag === 'trend' ? 'trendRank' : null;
+  if (!field || !Array.isArray(items)) return;
+  const now = Date.now(), seen = new Set(), byExt = new Map();
+  for (const t of tokens.values()) if (t.ext) byExt.set(t.ext, t); // termasuk token yang dipulihkan dari save
+  items.forEach((it, i) => {
+    if (!it || !(it.mc > 0) || !it.name || !it.sym) return;
+    const key = tag + ':' + it.key; seen.add(key);
+    let t = byExt.get(key);
+    if (!t) { t = buildExt(it, tag, key, now); tokens.set(t.id, t); byExt.set(key, t); }
+    t[field] = i; t.anchor = it.mc;
+    if (it.liq > 0) t.liqUsd = it.liq;
+  });
+  // token yang sudah keluar dari daftar kehilangan peringkatnya (boleh dibuang prune bila tidak dipegang pemain)
+  for (const t of tokens.values()) if (t.ext && t.ext.startsWith(tag + ':') && !seen.has(t.ext)) t[field] = null;
+  prune();
+  emit('state');
 }
 
 // ---------- Bot trader ----------
@@ -302,7 +370,8 @@ function botCall() {
 }
 
 // ---------- Trading ----------
-const liqSol = (t) => Math.max(4, (t.mc / SOL()) * 0.35);
+// Likuiditas: pakai likuiditas asli (t.liqUsd) untuk token dari data asli, selain itu 35% dari market cap.
+const liqSol = (t) => Math.max(4, (t.liqUsd || t.mc * 0.35) / SOL());
 export const price = (t) => t.mc / t.supply;
 const nowDay = () => {
   const d = new Date().toDateString();
