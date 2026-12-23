@@ -16,3 +16,6 @@
 /* logo Solana dari assets/chains */
 .hd button.chain { border: 0; font: inherit; color: inherit; cursor: pointer; }
 .tk .av .cb i { background: url(../assets/chains/solana.png) center / cover; }
+/* ikon helm untuk tombol Trenches; warnanya mengikuti status tab */
+.nav a[href="#/trenches"] svg { background: currentColor; -webkit-mask: url(../assets/nav/trenches.svg) center / contain no-repeat; mask: url(../assets/nav/trenches.svg) center / contain no-repeat; }
+.nav a[href="#/trenches"] svg * { display: none; }
