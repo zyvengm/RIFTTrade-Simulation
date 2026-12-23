@@ -39,7 +39,7 @@ const f2 = (v) => (v == null ? '--' : v >= 1000 ? (v / 1000).toFixed(2) + 'K' : 
 export function chartHeight(ind) { return 300 + 84 * (!!ind.VOL + !!ind.MACD + !!ind.RSI); }
 
 export function drawChart(canvas, token, opts) {
-  const { tf = 5, ind = {}, avgBuyMc = null } = opts || {};
+  const { tf = 5, ind = {}, avgBuyMc = null, line = false } = opts || {};
   const dpr = window.devicePixelRatio || 1;
   const H = chartHeight(ind); canvas.style.height = H + 'px';
   const w = canvas.clientWidth, h = H;
@@ -79,7 +79,10 @@ export function drawChart(canvas, token, opts) {
   let lx = 4, ly = 12;
   legend.forEach(([t, c]) => { const tw = g.measureText(t).width + 10; if (lx + tw > plotW) { lx = 4; ly += 14; } g.fillStyle = c; g.fillText(t, lx, ly); lx += tw; });
   if (bb) ['#8b5cf6', '#f5d90a', '#8b5cf6'].forEach((col, j) => { g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); let s = false; bb.forEach((b, i) => { if (!b) return; const y = Y(b[j]); s ? g.lineTo(X(i), y) : (g.moveTo(X(i), y), (s = true)); }); g.stroke(); });
-  data.forEach((c, i) => {
+  if (line) {
+    g.strokeStyle = '#a78bfa'; g.lineWidth = 2; g.beginPath(); data.forEach((c, i) => (i ? g.lineTo(X(i), Y(c.c)) : g.moveTo(X(i), Y(c.c)))); g.stroke();
+    g.lineTo(X(data.length - 1), bot); g.lineTo(X(0), bot); g.closePath(); const gr = g.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, 'rgba(167,139,250,.28)'); gr.addColorStop(1, 'rgba(167,139,250,0)'); g.fillStyle = gr; g.fill();
+  } else data.forEach((c, i) => {
     const up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#3ddc84' : '#ff6b8a'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(X(i), Y(c.h)); g.lineTo(X(i), Y(c.l)); g.stroke();
     const y1 = Y(c.o), y2 = Y(c.c); g.fillRect(X(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));

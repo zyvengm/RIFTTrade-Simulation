@@ -1,6 +1,7 @@
 // Router + shell RIFT.
 import * as E from './engine.js';
 import { I, showToast, LOGO, emptyState, closeSheet } from './ui.js';
+import { confirmTrade } from './tradeprefs.js';
 import * as discover from './screens/discover.js';
 import * as trenches from './screens/trenches.js';
 import * as track from './screens/track.js';
@@ -12,16 +13,13 @@ import * as settings from './screens/settings.js';
 import * as rewards from './screens/rewards.js';
 import * as performance from './screens/performance.js';
 import * as trader from './screens/trader.js';
-import * as notify from './screens/notify.js';
-import * as notifier from './notify.js';
-import * as wallets from './screens/wallets.js';
 import { loadSolPrice } from './price.js';
 import { CONFIG } from './config.js';
 import * as profile from './screens/profile.js';
 import * as login from './screens/login.js';
 import * as cloud from './cloud.js';
 
-const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, login, trader, notify, wallets, inbox: notify.inboxScreen };
+const routes = { discover, trenches, track, traders, portfolio, token, cooking, settings, rewards, profile, performance, login, trader };
 const TABS = [['discover', 'Discover'], ['trenches', 'Trenches'], ['track', 'Track'], ['traders', 'Traders'], ['portfolio', 'Portfolio']];
 const app = document.getElementById('app');
 const view = document.getElementById('view');
@@ -30,10 +28,10 @@ const detailEl = document.getElementById('detail');
 const DESK = window.matchMedia('(min-width: 1100px)'); // layout desktop: sidebar + daftar + panel detail (css/desktop.css)
 const PH = '<div class="dph">' + emptyState('Select a token to open its chart and trade') + '</div>';
 let cur = null, curName = '', det = null, base = 'trenches'; // cur = layar di kolom tengah, det = token di panel kanan, base = tab terakhir
-const EXTRA = [['inbox', 'Notifications', I.bell], ['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift]];
+const EXTRA = [['settings', 'Settings', I.gear], ['rewards', 'Rewards', I.gift]];
 
 function buildNav(active) {
-  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'login', 'trader', 'notify', 'inbox', 'wallets'].includes(active);
+  const hide = ['token', 'cooking', 'settings', 'rewards', 'profile', 'performance', 'login', 'trader'].includes(active);
   nav.classList.toggle('mhide', hide); // disembunyikan hanya di ponsel; di desktop sidebar selalu tampil
   view.classList.toggle('nonav', hide);
   nav.innerHTML = '<div class="brand"><img src="' + LOGO + '" alt="">RIFT</div>'
@@ -97,7 +95,7 @@ document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ==
 // Delegasi klik global
 document.addEventListener('click', (e) => {
   const q = e.target.closest('[data-quick]');
-  if (q) { e.stopPropagation(); const r = E.buy(q.dataset.quick, E.S.quick); if (!r.ok) showToast(r.err, 'err'); return; }
+  if (q) { e.stopPropagation(); const id = q.dataset.quick, tk = E.tokens.get(id); confirmTrade({ side: 'buy', sym: tk ? tk.sym : '', amount: E.S.quick + ' SOL' }, () => { const r = E.buy(id, E.S.quick); if (!r.ok) showToast(r.err, 'err'); }); return; }
   const s = e.target.closest('[data-star]');
   if (s) { e.stopPropagation(); E.toggleWatch(s.dataset.star); const on = E.S.watch.includes(s.dataset.star); s.textContent = on ? '★' : '☆'; s.classList.toggle('on', on); return; }
   const o = e.target.closest('[data-open]');
@@ -112,7 +110,7 @@ document.addEventListener('click', (e) => {
 });
 
 E.subscribe((type, data) => {
-  if (type === 'toast' && notifier.popupAllowed(data.msg)) showToast(data.msg, data.kind);
+  if (type === 'toast') showToast(data.msg, data.kind);
   if (type === 'tick') { if (cur && cur.tick) cur.tick(); if (det && det.tick) det.tick(); }
   if (type === 'state') { if (cur && cur.state) cur.state(); if (det && det.state) det.state(); }
 });
@@ -122,7 +120,6 @@ E.setSolUsd(px.price, px.src);
 await cloud.init(); // pulihkan sesi Supabase dan tarik saldo/posisi dari server (bila dikonfigurasi)
 cloud.start();
 E.start();
-notifier.start();
 route();
 setTimeout(() => { const sp = document.getElementById('splash'); sp.style.opacity = 0; setTimeout(() => sp.remove(), 450); }, 700);
 window.RIFT = { E, LOGO }; // untuk debugging di console
