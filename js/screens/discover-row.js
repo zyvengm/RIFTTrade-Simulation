@@ -12,8 +12,9 @@ import { fmtUsd, fmtPrice, fmtAge, fmtNum, cls, esc } from '../util.js';
 export function discoverRow(t, i, o = {}) {
   const chg = windowChange(t, o.secs || 3600);
   const age = fmtAge(Date.now() - t.born);
+  // token dari data asli CoinGecko membawa likuiditas asli (t.liqUsd)
   const sub = o.liq
-    ? `<span class="hype liq">Liq ${fmtUsd(t.mc * 0.2)}</span>`
+    ? `<span class="hype liq">Liq ${fmtUsd(t.liqUsd || t.mc * 0.2)}</span>`
     : `<span class="hype">${I.fire.replace('<svg', '<svg width="12" height="12" style="display:inline;vertical-align:-1px"')} ${Math.max(1, Math.round(t.txs / 4 + t.holders / 3))}</span>`;
   const rm = o.edit ? `<button class="dc-rm" data-unwatch="${t.id}" aria-label="Remove from watchlist">✕</button>` : '';
   return `<div class="dr" data-open="${t.id}"><div class="c1">${rm}${avatar(t)}<div style="min-width:0"><div class="nmx">${esc(t.sym)}<span class="agep ${age.endsWith('d') ? '' : 'og'}">${age}</span></div>${sub}</div></div>
