@@ -3,6 +3,7 @@ import { I, avatar } from '../ui.js';
 import { S, SOL_USD } from '../engine.js';
 import { CONFIG } from '../config.js';
 import { fmtUsd, fmtNum, fmtAge, fmtSolSub, esc } from '../util.js';
+import { floating } from '../tradeprefs.js';
 
 const ico = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
 const DEV = ico('<circle cx="10" cy="8" r="4"/><path d="M2 21c0-5 4-7 8-7 2 0 3 .3 4 1l-2 6z"/><path d="M18 13l1.3 2.8 3 .4-2.2 2 .6 3L18 19.700l-2.700 1.500.6-3-2.200-2 3-.4z"/>');
@@ -29,6 +30,6 @@ export function newCard(t) {
     <div class="l4"><div class="sts">
       ${stat(DEV, t.top10, 30, 'Top 10 holders')}${stat(CHEF, t.devPct, 10, 'Dev holding')}${stat(RAT, t.risk * 12, 6, 'Insiders')}${stat(STACK, t.bundlers, 6, 'Bundlers')}
       <span class="sep">|</span><span class="tax">Tax ${t.tax ? t.tax + '%' : '1.25%'} ›</span></div>
-      <button class="qb" data-quick="${t.id}">${I.bolt}${S.quick}</button></div>
+      ${floating() ? `<button class="qb" data-quick="${t.id}">${I.bolt}${S.quick}</button>` : ''}</div>
   </div>`;
 }

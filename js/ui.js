@@ -1,6 +1,7 @@
 // Komponen UI bersama: ikon, avatar pixel, sheet, toast, kartu token.
 import { S, tokenChange } from './engine.js';
 import { fmtUsd, fmtPct, fmtAge, fmtNum, cls, esc, mulberry32, hashStr } from './util.js';
+import { floating } from './tradeprefs.js';
 export { hashStr };
 
 const st = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -209,7 +210,7 @@ export function tokenCard(t) {
         <i class="${bp > 6 ? 'dn' : 'up'}">${I.bolt.replace('<svg', '<svg style="width:12px;height:12px"')}${Math.min(bp, 40)}%</i>
         <i class="${ins > 6 ? 'dn' : 'up'}">${I.grid.replace('<svg', '<svg style="width:12px;height:12px"')}${ins}%</i>
         <span class="sep">|</span><span class="tax">Tax ${t.tax ? t.tax + '%' : '1.25%'} ›</span></div>
-        <button class="qb" data-quick="${t.id}">${I.bolt}${S.quick}</button></div>
+        ${floating() ? `<button class="qb" data-quick="${t.id}">${I.bolt}${S.quick}</button>` : ''}</div>
     </div></div>`;
 }
 export function discoverRow(t, i) {
