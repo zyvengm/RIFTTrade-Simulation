@@ -115,7 +115,10 @@ function curve(c, xy, smooth) {
 
 // o: { up: naik?, idx: indeks yang sedang digeser (-1 = tidak ada) }. Mengembalikan posisi x tiap titik (px CSS).
 export function drawEquity(cv, pts, o = {}) {
-  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  // Ukuran dikunci lewat style inline + diberi batas atas. Tanpa ini, bila CSS belum terpakai, ukuran bitmap
+  // (cv.width) ikut menjadi ukuran tampilan, lalu dibaca lagi di gambar berikutnya dan membesar terus.
+  if (!cv.style.width) { cv.style.display = 'block'; cv.style.width = '100%'; cv.style.height = '150px'; }
+  const dpr = Math.min(window.devicePixelRatio || 1, 3), W = Math.min(cv.clientWidth, 2400), H = Math.min(cv.clientHeight, 600);
   if (!W || !H) return [];
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
