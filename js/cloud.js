@@ -1,13 +1,15 @@
 // Sinkronisasi akun RIFT dengan Supabase (Auth + fungsi server).
-// Server adalah sumber kebenaran saldo & posisi: setiap trade lokal dikirim ke rift_buy / rift_sell,
-// lalu saldo & posisi ditarik ulang dari server. Bila trade ditolak server, trade lokal dibatalkan.
+// Server adalah sumber kebenaran harga, saldo, dan posisi: pasar ditarik lewat rift_market_state, dan order
+// dieksekusi rift_market_buy / rift_market_sell. Klien tidak mengubah saldo sebelum server menjawab.
 import { CONFIG } from './config.js';
 import * as E from './engine.js';
 import { hashStr } from './util.js';
 import { makeCA } from './address.js';
 
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm';
-let sb = null, user = null, offline = false, pending = 0, failed = false, chain = Promise.resolve();
+const POLL_MS = 3000;
+let sb = null, user = null, offline = false, pending = 0, chain = Promise.resolve();
+let poller = null, polling = false, marketGen = 0; // marketGen: jawaban yang datang setelah keluar akun dibuang
 try { offline = sessionStorage.getItem('rift.offline') === '1'; } catch (e) { /* abaikan */ }
 E.setCloudLock(() => !!user && !offline); // matikan fitur yang hanya mengubah saldo secara lokal (bank, launch, creator rewards)
 
@@ -51,6 +53,7 @@ async function finish(c) {
   if (!r.ok) { await c.auth.signOut(); user = null; return r; }
   offline = false;
   try { sessionStorage.removeItem('rift.offline'); } catch (e) { /* abaikan */ }
+  await enterMarket();
   await pull(true);
   return { ok: true };
 }
@@ -79,6 +82,7 @@ export async function signUp(email, password, handle) {
 export async function signOut() {
   try { const c = await client(); await c.auth.signOut(); } catch (e) { /* abaikan */ }
   user = null;
+  leaveMarket();
   const S = E.S; // bersihkan data per-akun supaya tidak bocor ke akun berikutnya di browser ini
   S.trades.splice(0); S.positions = {}; S.orders = []; S.realized = 0; S.equity = [];
   S.balance = CONFIG.startBalance; S.startBalance = CONFIG.startBalance;
@@ -96,7 +100,7 @@ export async function init() {
     c.auth.onAuthStateChange((_ev, session) => { user = (session && session.user) || null; });
     if (user) {
       const r = await ensureAccount();
-      if (r.ok) await pull(true);
+      if (r.ok) { if (!offline) await enterMarket(); await pull(true); }
       else { E.toast(r.err, 'err'); await signOut(); }
     }
   } catch (e) {
@@ -186,44 +190,52 @@ export async function pull(full = false) {
   return true;
 }
 
-// Ubah event trade lokal menjadi panggilan fungsi server. Dihitung saat event terjadi (posisi masih segar).
-function toRpc(tr) {
-  const extra = Math.min(1, Math.max(0, Math.round((tr.fee - tr.sol * 0.01) * 1e9) / 1e9)); // fee preset + tip
-  const base = { p_token_key: tr.tokenId, p_price_usd: tr.price, p_sol_usd: E.SOL_USD(), p_extra_fee_sol: extra, p_idem: 'tr:' + tr.id };
-  if (tr.side === 'buy') return { fn: 'rift_buy', args: { ...base, p_sym: tr.sym, p_sol: tr.sol } };
-  const pos = E.S.positions[tr.tokenId];
-  const left = (pos && pos.qty) || 0;
-  const pct = left <= 0 ? 100 : Math.min(100, Math.max(1, (tr.qty / (left + tr.qty)) * 100));
-  return { fn: 'rift_sell', args: { ...base, p_pct: pct } };
+// ---------- Pasar server ----------
+async function pollMarket(hist = false) {
+  if (!user || offline || polling) return;
+  polling = true;
+  const gen = marketGen;
+  try {
+    const c = await client();
+    const { data, error } = await c.rpc('rift_market_state', { p_hist: hist || !E.tokens.size });
+    if (!error && data && gen === marketGen) E.applyMarket(data.tokens, data.now);
+  } catch (e) { console.error(e); }
+  polling = false;
 }
 
-async function run(tr, job) {
-  const c = await client();
-  const { error } = await c.rpc(job.fn, job.args);
-  if (error) {
-    const i = E.S.trades.findIndex((x) => x.id === tr.id);
-    if (i >= 0) E.S.trades.splice(i, 1);
-    E.toast('Trade not saved: ' + error.message, 'err');
-    failed = true;
-  }
+async function enterMarket() {
+  E.setServerMarket({ trade });
+  await pollMarket(true);
+  if (!poller) poller = setInterval(() => { if (!document.hidden) pollMarket(); }, POLL_MS);
 }
 
-function settle() {
-  pull(false).then((ok) => {
-    if (ok && failed) { failed = false; window.dispatchEvent(new HashChangeEvent('hashchange')); } // gambar ulang layar
-  }).catch((e) => console.error(e));
+function leaveMarket() {
+  clearInterval(poller); poller = null; marketGen++;
+  E.setServerMarket(null);
+}
+
+// Antre di belakang operasi lain supaya urutan trade dan perpindahan wallet terjaga.
+function trade(side, a) {
+  if (!user) { location.hash = '#/login'; return Promise.reject(new Error('Session expired. Sign in again')); }
+  const args = { p_token: a.token, p_quote: a.quote, p_slip: a.slip, p_extra: Math.min(1, Math.max(0, a.extra)), p_sol_usd: E.SOL_USD(), p_idem: 'tr:' + crypto.randomUUID() };
+  if (side === 'buy') args.p_sol = a.sol; else args.p_pct = a.pct;
+  pending++;
+  const job = chain.then(async () => {
+    const c = await client();
+    walletGen++;
+    let r = await c.rpc('rift_market_' + side, args);
+    // jaringan putus: kirim ulang sekali dengan kunci yang sama, server tidak akan mengeksekusinya dua kali
+    if (r.error && /fetch|network/i.test(r.error.message)) r = await c.rpc('rift_market_' + side, args);
+    walletGen++;
+    if (r.error) throw new Error(/fetch|network/i.test(r.error.message) ? 'Cannot reach the account server' : r.error.message);
+    return r.data;
+  });
+  const settled = () => { pending--; if (pending === 0) pull(false).catch((e) => console.error(e)); };
+  chain = job.then(() => {}, () => {});
+  job.then(settled, settled);
+  return job;
 }
 
 export function start() {
-  E.subscribe((type, tr) => {
-    if (type !== 'trade') return;
-    if (enabled() && !user && !offline) { E.toast('Session expired. Sign in again', 'err'); location.hash = '#/login'; return; }
-    if (!user || offline) return;
-    const job = toRpc(tr);
-    pending++;
-    chain = chain
-      .then(() => run(tr, job))
-      .catch((e) => { console.error(e); failed = true; })
-      .finally(() => { pending--; if (pending === 0) settle(); });
-  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && poller) pollMarket(); });
 }

@@ -49,7 +49,12 @@ export async function convertWallet(id) {
   const back = E.S.wallet, r = await switchWallet(id);
   if (!r.ok) return r;
   let sold = 0, failed = 0;
-  for (const tid of Object.keys(E.S.positions)) if (E.S.positions[tid].qty > 0) (E.sell(tid, 100, E.S.preset, true).ok ? sold++ : failed++);
-  const b = await switchWallet(back); // menunggu penjualan di atas terkirim dulu
+  for (const tid of Object.keys(E.S.positions)) {
+    if (!(E.S.positions[tid].qty > 0)) continue;
+    let x = E.sell(tid, 100, E.S.preset, true);
+    if (x.pending) x = await x.done;
+    x.ok ? sold++ : failed++;
+  }
+  const b = await switchWallet(back);
   return b.ok ? { ok: true, sold, failed } : b;
 }

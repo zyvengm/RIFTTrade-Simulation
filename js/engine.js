@@ -95,7 +95,7 @@ export function save() { dirty = true; }
 function flush() {
   if (!dirty) return;
   dirty = false;
-  if (tokens.size) snapshotHeld();
+  if (tokens.size && !server) snapshotHeld(); // S.held milik pasar lokal
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* abaikan */ }
 }
 export function resetAccount() {
@@ -167,7 +167,11 @@ function stepToken(t, ts) {
     if (t.mc >= CONFIG.bondMc) t.status = 'migrated';
     else if (t.status !== 'migrated') t.status = t.mc >= CONFIG.almostBondMc ? 'almost' : 'new';
   }
-  // order flow
+  orderFlow(t, prev, ts);
+}
+
+// Order flow, volume, dan candle 1 detik (kosmetik). Dipakai pasar lokal maupun pasar server.
+function orderFlow(t, prev, ts) {
   const n = t.rugged ? rint(0, 2) : rint(0, Math.ceil(3 + Math.log10(t.mc)));
   let vol = 0;
   for (let i = 0; i < n; i++) {
@@ -189,6 +193,79 @@ function stepToken(t, ts) {
   const lo = Math.min(o, t.mc) * (1 - Math.random() * 0.01);
   t.candles.push({ t: Math.floor(ts / 1000) * 1000, o, h: hi, l: lo, c: t.mc, v: vol });
   if (t.candles.length > 1200) t.candles.shift();
+}
+
+// ---------- Pasar server (akun cloud) ----------
+// Harga, slippage, fee, PnL dan eksekusi ditentukan database (lihat supabase/migrations/*_rift_server_market.sql).
+// Klien hanya menggambar pool yang dikirim server dan meminta "beli X SOL" / "jual Y%".
+let server = null; // { trade(side, args) -> Promise<hasil server> } saat akun cloud aktif
+export const serverMarket = () => !!server;
+export function setServerMarket(api) {
+  if (!server === !api) { server = api; return; }
+  server = api;
+  tokens.clear(); callouts.length = 0; inflight.clear();
+  if (!api) { spawnInitial(); restoreHeld(); }
+  emit('state');
+}
+
+const poolMc = (s, t) => (s / t) * 1e9 * SOL();
+
+function buildServer(r, offset) {
+  const rand = mulberry32(r.seed), ri = (a, b) => a + Math.floor(rand() * (b - a + 1));
+  const risk = +r.risk, mc = poolMc(+r.s, +r.t), born = r.born * 1000 + offset, now = Date.now();
+  const holders = ri(3, 40) + Math.floor(Math.sqrt(mc) / 2);
+  const t = {
+    id: r.id, ca: r.id, chain: 'solana', name: r.name, sym: r.sym, hue: ri(0, 360), seed: r.seed, born,
+    launchpad: PADS[ri(0, PADS.length - 1)], creator: 'sys', mc, supply: 1e9, ath: 0, status: r.status, rugged: !!r.rug, risk,
+    mood: 0, moodLeft: 0, holders, buys: 0, sells: 0, txs: 0, vol: 0, vol5: [],
+    devPct: r.rug ? 0 : +(risk * 22 + rand() * 4).toFixed(1), top10: +(14 + risk * 38 + rand() * 6).toFixed(1),
+    snipers: ri(0, 4 + Math.floor(risk * 8)), bundlers: +(risk * 14).toFixed(1),
+    noMint: risk < 0.75 || rand() < 0.4, blacklist: risk > 0.8 && rand() < 0.6, burnt: rand() < 0.7, tax: risk > 0.7 ? ri(1, 5) : 0,
+    candles: [], feed: [], social: { x: rand() < 0.7, web: rand() < 0.5, tg: rand() < 0.5 },
+  };
+  reserveCA(t.ca);
+  // Candle awal: titik harga server (hist), diisi per detik; bagian yang lebih tua disintesis dari seed token.
+  const pts = (r.hist || []).map(([ts, p]) => [ts * 1000 + offset, p * 1e9 * SOL()]);
+  pts.push([now, mc]);
+  const from = Math.max(Math.min(born, now), now - 900e3), closes = [];
+  let px = pts[0][1];
+  for (let ts = pts[0][0] - 1000; ts >= from; ts -= 1000) { px *= Math.exp((rand() - 0.5) * 0.03); closes.push([ts, px]); }
+  closes.reverse();
+  for (let i = 0, ts = Math.max(pts[0][0], from); ts <= now; ts += 1000) {
+    while (i < pts.length - 2 && pts[i + 1][0] <= ts) i++;
+    const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], f = b[0] > a[0] ? clamp((ts - a[0]) / (b[0] - a[0]), 0, 1) : 1;
+    closes.push([ts, Math.exp(Math.log(a[1]) + f * (Math.log(b[1]) - Math.log(a[1])))]);
+  }
+  let prev = closes.length ? closes[0][1] : mc;
+  for (const [ts, c] of closes) {
+    t.candles.push({ t: Math.floor(ts / 1000) * 1000, o: prev, h: Math.max(prev, c) * (1 + rand() * 0.006), l: Math.min(prev, c) * (1 - rand() * 0.006), c, v: Math.exp(2 + rand() * 4) });
+    prev = c;
+  }
+  const age = Math.max(1, (now - born) / 1000);
+  t.txs = Math.round(Math.min(age, 3600) * (1 + rand() * 2)); t.buys = Math.round(t.txs * 0.52); t.sells = t.txs - t.buys;
+  t.vol = t.txs * (80 + rand() * 120);
+  return t;
+}
+
+function setPool(t, pool) {
+  t.pool = { s: +pool.s, t: +pool.t };
+  t.mc = poolMc(t.pool.s, t.pool.t);
+  t.liqUsd = t.pool.s * 2 * SOL();
+}
+
+// rows: hasil rift_market_state. now: jam server (detik).
+export function applyMarket(rows, now) {
+  if (!server) return;
+  const offset = Date.now() - now * 1000, seen = new Set();
+  for (const r of rows) {
+    seen.add(r.id);
+    let t = tokens.get(r.id);
+    if (!t) { t = buildServer(r, offset); tokens.set(t.id, t); }
+    setPool(t, r);
+    t.status = r.status; t.rugged = !!r.rug; if (t.rugged) t.devPct = 0;
+    t.ath = Math.max(t.ath, +r.ath * 1e9 * SOL(), t.mc);
+  }
+  for (const id of tokens.keys()) if (!seen.has(id)) tokens.delete(id);
 }
 
 function spawnInitial() {
@@ -228,6 +305,7 @@ function snapshotHeld() {
 // Pulihkan token tersimpan. Posisi tanpa data token (akun cloud di perangkat lain, atau save lama) dibuat ulang
 // di sekitar harga rata-rata belinya.
 function restoreHeld() {
+  if (server) return; // token datang dari server
   for (const [id, t] of Object.entries(S.held || {})) {
     if (tokens.has(id)) continue;
     reserveCA(t.ca);
@@ -306,7 +384,7 @@ function buildExt(it, tag, key, now) {
 // items: daftar dinormalkan dari /api/trending (urut peringkat). tag: 'hot' (Hot Searches) atau 'trend' (Trending).
 export function seedTokens(items, tag) {
   const field = tag === 'hot' ? 'hotRank' : tag === 'trend' ? 'trendRank' : null;
-  if (!field || !Array.isArray(items)) return;
+  if (server || !field || !Array.isArray(items)) return; // pasar server hanya berisi token yang bisa dieksekusi server
   const now = Date.now(), seen = new Set(), byExt = new Map();
   for (const t of tokens.values()) if (t.ext) byExt.set(t.ext, t); // termasuk token yang dipulihkan dari save
   items.forEach((it, i) => {
@@ -364,7 +442,8 @@ function botCall() {
   if (callouts.length > calloutCap()) callouts.pop();
   if (S.copy[b.id]) {
     const r = buy(t.id, S.copy[b.id].sol, 0, true);
-    if (r.ok) toast('Copied @' + b.handle + ': bought ' + t.sym, 'ok');
+    const done = (x) => { if (x.ok) toast('Copied @' + b.handle + ': bought ' + t.sym, 'ok'); };
+    if (r.pending) r.done.then(done); else done(r);
   }
   emit('callout', c);
 }
@@ -390,10 +469,12 @@ export function buy(tokenId, sol, presetIdx = S.preset, silent = false) {
   const p = S.presets[presetIdx] || S.presets[0];
   if (!t) return { ok: false, err: 'Token not found' };
   if (!(sol > 0)) return { ok: false, err: 'Enter an amount' };
+  if (server && !(sol >= 0.001)) return { ok: false, err: 'Minimum is 0.001 SOL' };
   const total = sol + p.fee + p.tip;
   if (total > S.balance + 1e-9) return { ok: false, err: S.balance <= 0 ? 'No funds left. Reset your account in Settings to start over' : 'Insufficient balance' };
-  const impact = clamp(sol / liqSol(t), 0, 0.9);
+  const impact = clamp(server ? (sol * 0.99) / t.pool.s : sol / liqSol(t), 0, 0.9);
   if (impact * 100 > p.slip) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + p.slip + '%)' };
+  if (server) return submit('buy', t, { token: t.id, sol, quote: t.pool.s / t.pool.t, slip: p.slip, extra: p.fee + p.tip }, silent);
   const fill = price(t) * (1 + impact);
   const fee = sol * 0.01 + p.fee + p.tip;
   const qty = ((sol - sol * 0.01) * SOL()) / fill;
@@ -416,13 +497,15 @@ export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
   const pos = S.positions[tokenId];
   const p = S.presets[presetIdx] || S.presets[0];
   if (!pos || pos.qty <= 0) return { ok: false, err: 'No position' };
+  if (server && !t) return { ok: false, err: 'Token not found' };
   const frac = clamp(pct, 1, 100) / 100;
   const qty = pos.qty * frac;
   const px = t ? price(t) : 0;
   const gross = (qty * px) / SOL();
-  const impact = t ? clamp(gross / liqSol(t), 0, 0.9) : 0;
+  const impact = !t ? 0 : clamp(server ? qty / (t.pool.t + qty) : gross / liqSol(t), 0, 0.9);
   const sslip = p.sellSlip ?? p.slip;
   if (impact * 100 > sslip && !t.rugged) return { ok: false, err: 'Slippage exceeded (' + (impact * 100).toFixed(1) + '% > ' + sslip + '%)' };
+  if (server) return submit('sell', t, { token: tokenId, pct: clamp(pct, 1, 100), quote: t.pool.s / t.pool.t, slip: sslip, extra: p.fee + p.tip }, silent);
   const fill = px * (1 - impact);
   const proceeds = (qty * fill) / SOL();
   const fee = proceeds * 0.01 + p.fee + p.tip;
@@ -439,6 +522,41 @@ export function sell(tokenId, pct, presetIdx = S.preset, silent = false) {
   save(); emit('trade', tr);
   if (!silent) toast('Sold ' + pos.sym + ' ' + (pnl >= 0 ? '+' : '') + pnl.toFixed(3) + ' SOL', pnl >= 0 ? 'ok' : 'err');
   return { ok: true, trade: tr };
+}
+
+// Order dikirim ke server; saldo & posisi baru berubah setelah server mengeksekusinya.
+const inflight = new Set();
+const BUSY = 'Order still processing';
+function submit(side, t, args, silent) {
+  if (inflight.has(t.id)) return { ok: false, err: BUSY };
+  inflight.add(t.id);
+  const done = server.trade(side, args).then((res) => {
+    const tr = applyFill(res, t);
+    if (!silent) toast(side === 'buy' ? 'Bought ' + tr.sym + ' for ' + +tr.sol.toFixed(4) + ' SOL' : 'Sold ' + tr.sym + ' ' + (tr.pnl >= 0 ? '+' : '') + tr.pnl.toFixed(3) + ' SOL', side === 'sell' && tr.pnl < 0 ? 'err' : 'ok');
+    return { ok: true, trade: tr };
+  }, (e) => {
+    const err = (e && e.message) || 'Trade failed';
+    if (!silent) toast(err, 'err');
+    return { ok: false, err };
+  }).finally(() => inflight.delete(t.id));
+  return { ok: true, pending: true, done };
+}
+function applyFill(res, t) {
+  const r = res.trade, key = r.token_key, hue = t.hue, ts = Date.parse(r.created_at) || Date.now();
+  const pos = S.positions[key] || (S.positions[key] = { qty: 0, costSol: 0, realized: 0, sym: r.sym, name: t.name, hue, firstBuy: Date.now() });
+  const pnl = r.pnl_sol == null ? null : +r.pnl_sol, sol = +r.sol, fee = +r.fee_sol, qty = +r.qty;
+  if (r.side === 'buy' && !(pos.qty > 0)) pos.firstBuy = Date.now();
+  if (res.position) { pos.qty = +res.position.qty; pos.costSol = +res.position.cost_sol; pos.realized = +res.position.realized_sol; }
+  if (pos.qty > 0) delete pos.closed; else pos.closed = true;
+  S.balance = +res.balance_sol;
+  if (pnl != null) S.realized += pnl;
+  const live = tokens.get(key);
+  if (live && res.pool) setPool(live, res.pool);
+  const tr = { id: r.id, tokenId: key, sym: r.sym, hue, side: r.side, sol, qty, price: +r.price_usd, mc: live ? live.mc : 0, fee, pnl, ts };
+  if (r.side === 'sell') { tr.cost = sol - fee - pnl; tr.held = Date.now() - (pos.firstBuy || Date.now()); }
+  if (!S.trades.some((x) => x.id === tr.id)) { S.trades.unshift(tr); if (S.trades.length > 300) S.trades.pop(); awardVolume(sol * SOL()); }
+  save(); emit('trade', tr); emit('state');
+  return tr;
 }
 
 export function posValue(tokenId) {
@@ -643,9 +761,13 @@ function checkOrders() {
     else if (o.type === 'sl') hit = t.mc <= o.trigMc;
     if (!hit) continue;
     const r = o.type === 'buy' ? buy(o.tokenId, o.sol, 0, true) : sell(o.tokenId, o.pct, 0, true);
-    o.status = r.ok ? 'filled' : 'cancelled';
-    toast('Order ' + (r.ok ? 'filled' : 'failed') + ': ' + t.sym, r.ok ? 'ok' : 'err');
-    save(); emit('state');
+    if (r.err === BUSY) continue; // coba lagi setelah order sebelumnya pada token ini selesai
+    const done = (x) => {
+      o.status = x.ok ? 'filled' : 'cancelled';
+      toast('Order ' + (x.ok ? 'filled' : 'failed') + ': ' + t.sym, x.ok ? 'ok' : 'err');
+      save(); emit('state');
+    };
+    if (r.pending) { o.status = 'pending'; save(); emit('state'); r.done.then(done); } else done(r);
   }
 }
 export function addAlert(a) {
@@ -744,7 +866,8 @@ export function tokenChange(t, secs) {
   return (t.mc / c[i].c - 1) * 100;
 }
 export function start() {
-  if (tokens.size === 0) spawnInitial();
+  if (tokens.size === 0 && !server) spawnInitial();
+  for (const o of S.orders) if (o.status === 'pending') o.status = 'cancelled'; // tab ditutup sebelum server menjawab
   restoreHeld();
   if (timer) return;
   for (let i = 0, n = Math.round(6 * callScale()); i < n; i++) botCall();
@@ -752,11 +875,14 @@ export function start() {
     tickN++;
     const ts = Date.now();
     restoreHeld(); // posisi dari server bisa datang setelah login
-    for (const t of tokens.values()) stepToken(t, ts);
-    if (tickN % rint(4, 8) === 0 || Math.random() < 0.12) spawnOne();
+    if (server) { for (const t of tokens.values()) orderFlow(t, t.candles.length ? t.candles[t.candles.length - 1].c : t.mc, ts); }
+    else {
+      for (const t of tokens.values()) stepToken(t, ts);
+      if (tickN % rint(4, 8) === 0 || Math.random() < 0.12) spawnOne();
+    }
     if (tickN % 9 === 0) botCalls();
     checkOrders(); checkAlerts();
-    if (tickN % 4 === 0) { S.equity.push({ t: ts, v: portfolio().total * SOL() }); if (S.equity.length > 400) S.equity.shift(); }
+    if (tickN % 4 === 0 && !(server && !tokens.size)) { S.equity.push({ t: ts, v: portfolio().total * SOL() }); if (S.equity.length > 400) S.equity.shift(); }
     if (tickN % 5 === 0) { dirty = true; flush(); } // harga token tersimpan ikut diperbarui
     emit('tick');
   }, CONFIG.tickMs);
