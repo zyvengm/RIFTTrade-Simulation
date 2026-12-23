@@ -1,6 +1,7 @@
 // S1 Discover: Watchlist / Hot Searches / Trending (tata letak mengikuti referensi).
 // Atas: avatar + search + gift + bell, saldo, banner carousel.
 // Watchlist: chip chain, All / Default, edit; chip timeframe, sort, filter; kolom Age/Liq, Vol/TXs, MC/1h%.
+// Hot Searches dan Trending: token dari data asli CoinGecko (js/trending.js), tetap bisa dibeli sebagai token simulasi.
 import { S, listTokens, portfolio, SOL_USD, toggleWatch } from '../engine.js';
 import { I, LOGO, userAvatar, emptyState, selectSheet, showToast } from '../ui.js';
 import { filterSheet } from '../sheets.js';
@@ -75,6 +76,13 @@ export function mount(root) {
     if (tab === 'watch') {
       const r = listTokens((t) => S.watch.includes(t.id) && match(t) && (!pads.length || pads.includes(t.launchpad)));
       return r.sort((a, b) => (sortVal(b) - sortVal(a)) * (desc ? 1 : -1));
+    }
+    // Hot Searches = koin paling dicari di CoinGecko, Trending = pool DEX Solana yang sedang trending (urut peringkat CoinGecko).
+    // Selama datanya belum datang (atau bila /api/trending tidak tersedia), daftar memakai token simulasi seperti sebelumnya.
+    const field = tab === 'hot' ? 'hotRank' : 'trendRank';
+    if (!q) {
+      const real = listTokens((t) => t[field] != null);
+      if (real.length) return real.sort((a, b) => a[field] - b[field]);
     }
     const score = tab === 'hot' ? (t) => t.txs + t.holders * 2 : (t) => t.vol;
     return listTokens((t) => !t.rugged && match(t)).sort((a, b) => score(b) - score(a));
